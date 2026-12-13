@@ -24,13 +24,24 @@ export interface Subscription {
   paidCents: number; installments: number; checkoutUrl: string; pixCode: string; createdAt: string;
 }
 
+export function sanitizeUiError(message: string, fallback = "Operação indisponível no momento."): string {
+  const cleaned = message
+    .replace(/\s*\([^)]*\b[A-Z][A-Z0-9_]{2,}\b[^)]*\)/g, "")
+    .replace(/:\s*falta\s+[A-Z][A-Z0-9_]{2,}\.?/gi, ".")
+    .replace(/\b[A-Z]{2,}_[A-Z0-9_]{2,}\b/g, "")
+    .replace(/\s{2,}/g, " ")
+    .replace(/\s+([.,;:])/g, "$1")
+    .trim();
+  return cleaned || fallback;
+}
+
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const res = await fetch(path, {
     ...init,
     headers: { "Content-Type": "application/json", ...(init.headers ?? {}) },
   });
   const data = (await res.json().catch(() => ({}))) as T & { error?: string };
-  if (!res.ok) throw new Error(data.error ?? "Algo falhou. Tente de novo.");
+  if (!res.ok) throw new Error(sanitizeUiError(data.error ?? "Algo falhou. Tente de novo."));
   return data;
 }
 export function money(cents: number, locale: string): string {
@@ -40,7 +51,7 @@ export function fileToBase64(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result).split(",")[1] ?? "");
-    reader.onerror = () => reject(new Error("Não consegui ler o arquivo."));
+    reader.onerror = () => reject(new Error("Não foi possível ler o arquivo."));
     reader.readAsDataURL(file);
   });
 }
@@ -48,7 +59,7 @@ export function imageToDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(new Error("Não consegui ler a imagem."));
+    reader.onerror = () => reject(new Error("Não foi possível ler a imagem."));
     reader.readAsDataURL(file);
   });
 }
