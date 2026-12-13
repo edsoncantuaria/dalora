@@ -14,6 +14,7 @@ test("landing, conta, documento, pergunta citada, recusa e avaliação", async (
   const errors: string[] = [];
   page.on("console", (msg) => { if (msg.type() === "error") errors.push(msg.text()); });
   await page.goto("/");
+  await expect(page.getByText("Documentos de exemplo são fictícios")).toHaveCount(0);
   await expect(page.getByRole("heading", { name: /Pergunta aos documentos/ })).toBeVisible();
   await expect(page.getByText("Notas de rodapé").first()).toBeVisible();
 
@@ -24,6 +25,13 @@ test("landing, conta, documento, pergunta citada, recusa e avaliação", async (
   await page.getByLabel("Senha").fill("senha-forte-1");
   await page.getByRole("dialog").getByRole("button", { name: "Criar base" }).click();
   await expect(page.getByRole("heading", { name: /Pergunta aos documentos/ })).toBeVisible();
+
+  // nome do usuário no menu do avatar, não no topbar
+  await expect(page.getByText("Ana Prado")).toHaveCount(0);
+  await page.getByRole("button", { name: "Ana Prado" }).click();
+  await expect(page.getByRole("menuitem", { name: "Conta" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Sair" })).toBeVisible();
+  await page.keyboard.press("Escape");
 
   await page.getByRole("button", { name: /Documentos/ }).click();
   await page.getByRole("button", { name: "Enviar documento" }).first().click();
@@ -61,6 +69,12 @@ test("landing, conta, documento, pergunta citada, recusa e avaliação", async (
 
   await page.getByRole("button", { name: /Auditoria/ }).click();
   await expect(page.getByRole("button", { name: "Qual é o prazo de reembolso?", exact: true })).toBeVisible();
+
+  // registro de ações sob demanda, não tabela permanente
+  await expect(page.getByText("question.asked")).toHaveCount(0);
+  await page.getByRole("button", { name: "Ver registro de ações" }).click();
+  await expect(page.getByText("question.asked").first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "Ocultar registro de ações" })).toBeVisible();
 
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
   expect(overflow).toBe(false);

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api, money, sanitizeUiError, type Collection, type Company, type User } from "./api.js";
 import { STRINGS, type Locale } from "./i18n.js";
 import { Avatar, Icon, Modal, Toast, type ToastData } from "./components.js";
@@ -75,6 +75,7 @@ export default function App() {
   }, [refresh]);
 
   const langSelect = <LangSwitch locale={locale} label={t.language} onChange={setLocale} />;
+  const isDemo = new URLSearchParams(window.location.search).get("demo") === "1";
 
   if (!me) {
     return (
@@ -134,7 +135,7 @@ export default function App() {
                 </div>
               </li>
             </ol>
-            <p className="muted-light">{t.demoNote}</p>
+            {isDemo && <p className="muted-light">{t.demoNote}</p>}
           </aside>
         </main>
         {authMode && (
@@ -165,9 +166,8 @@ export default function App() {
         </span>
         <div className="app-head-actions">
           {langSelect}
-          <Avatar name={me.user.name} src={me.user.avatar} />
-          <span className="user-name">{me.user.name}</span>
-          <button type="button" className="ghost-btn" onClick={() => void logout()}>{t.logout}</button>
+          <AvatarMenu name={me.user.name} src={me.user.avatar} accountLabel={t.account}
+            logoutLabel={t.logout} onAccount={() => setTab("account")} onLogout={() => void logout()} />
         </div>
       </header>
       <nav className="margin-nav" aria-label="Talpa">
@@ -200,6 +200,44 @@ export default function App() {
         )}
       </main>
       <Toast toast={toast} closeLabel={t.close} onClose={() => setToast(null)} />
+    </div>
+  );
+}
+
+function AvatarMenu({ name, src, accountLabel, logoutLabel, onAccount, onLogout }: {
+  name: string; src: string; accountLabel: string; logoutLabel: string;
+  onAccount: () => void; onLogout: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const onDoc = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("mousedown", onDoc);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDoc);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open ]);
+  return (
+    <div className="avatar-menu" ref={ref}>
+      <button type="button" className="avatar-menu-btn" aria-haspopup="menu" aria-expanded={open}
+        aria-label={name} onClick={() => setOpen((v) => !v)}>
+        <Avatar name={name} src={src} />
+      </button>
+      {open && (
+        <div className="avatar-menu-list" role="menu">
+          <span className="avatar-menu-head">{name}</span>
+          <button type="button" role="menuitem" className="avatar-menu-item"
+            onClick={() => { setOpen(false); onAccount(); }}>{accountLabel}</button>
+          <button type="button" role="menuitem" className="avatar-menu-item"
+            onClick={() => { setOpen(false); onLogout(); }}>{logoutLabel}</button>
+        </div>
+      )}
     </div>
   );
 }

@@ -343,6 +343,7 @@ export function AuditPanel({ t, role, refreshKey }: { t: Strings; role: string; 
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | "answered" | "lexical" | "refused">("all");
   const [selected, setSelected] = useState<QuestionRow | null>(null);
+  const [auditOpen, setAuditOpen] = useState(false);
 
   useEffect(() => {
     void api<{ questions: QuestionRow[] }>("/api/questions")
@@ -424,6 +425,14 @@ export function AuditPanel({ t, role, refreshKey }: { t: Strings; role: string; 
         </table>
       )}
       {audit.length > 0 && (
+        <div className="audit-log-toggle">
+          <button type="button" className="secondary-btn" aria-expanded={auditOpen}
+            onClick={() => setAuditOpen((v) => !v)}>
+            {auditOpen ? t.hideAuditLog : t.viewAuditLog}
+          </button>
+        </div>
+      )}
+      {auditOpen && audit.length > 0 && (
         <>
           <h2>{t.audit}</h2>
           <table className="data-table">
