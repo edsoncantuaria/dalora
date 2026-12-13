@@ -25,6 +25,7 @@ export default function App() {
   const [authMode, setAuthMode] = useState<"login" | "register" | "forgot" | "reset" | null>(null);
   const [toast, setToast] = useState<ToastData | null>(null);
   const [highlightNote, setHighlightNote] = useState(false);
+  const [demoQ, setDemoQ] = useState<1 | 2>(1);
 
   const showToast = useCallback((next: Omit<ToastData, "id">) => {
     setToast({ ...next, id: Date.now() });
@@ -103,6 +104,20 @@ export default function App() {
                 {t.enter}
               </button>
             </div>
+            <div className="demo-ask" role="group" aria-label={t.marginTitle}>
+              <button type="button" aria-pressed={demoQ === 1}
+                className={demoQ === 1 ? "demo-chip active" : "demo-chip"}
+                onClick={() => { setDemoQ(1); setHighlightNote(true); }}>{t.demoQ1}</button>
+              <button type="button" aria-pressed={demoQ === 2}
+                className={demoQ === 2 ? "demo-chip active" : "demo-chip"}
+                onClick={() => { setDemoQ(2); setHighlightNote(false); }}>{t.demoQ2}</button>
+              <p className="demo-answer" key={demoQ} aria-live="polite">
+                {demoQ === 1
+                  ? <>{t.demoA1}<button type="button" className="cite-ref" aria-label={t.marginTitle}
+                      onClick={() => setHighlightNote((v) => !v)}>[1]</button>.</>
+                  : <span className="demo-refused">{t.demoRefused}</span>}
+              </p>
+            </div>
             <h2>{t.howTitle}</h2>
             <ol className="how-list">
               <li>{t.how1}</li><li>{t.how2}</li><li>{t.how3}</li>
@@ -127,7 +142,7 @@ export default function App() {
                   </span>
                 </div>
               </li>
-              <li className="margin-note">
+              <li className={demoQ === 2 ? "margin-note highlighted" : "margin-note"}>
                 <div className="dark-note">
                   <span className="note-n">[2]</span>
                   <span className="note-doc">{t.refusedBadge}</span>
