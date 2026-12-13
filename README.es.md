@@ -1,6 +1,6 @@
 # Talpa
 
-Pregunto a los documentos de mi empresa y recibo la respuesta con la fuente al lado. Talpa es una base de conocimiento: subo manuales, políticas y contratos (PDF, DOCX, TXT, Markdown), los organizo en colecciones con permisos por rol y cada respuesta cita el pasaje exacto y la página en notas numeradas al margen. Sin fuente en mis documentos, Talpa se niega con claridad en vez de inventar.
+Pregunta a los documentos de la empresa, respuesta con la fuente al lado. Talpa es una base de conocimiento: manuales, políticas y contratos (PDF, DOCX, TXT, Markdown) en colecciones con permisos por rol, y cada respuesta cita el pasaje exacto y la página en notas numeradas al margen. Sin fuente en los documentos, Talpa se niega con claridad en vez de inventar.
 
 ![Landing de Talpa](docs/assets/landing-1440.png)
 ![Respuesta citada con notas al margen](docs/assets/pergunta-1440.png)
@@ -13,7 +13,7 @@ Pregunto a los documentos de mi empresa y recibo la respuesta con la fuente al l
 - **Sin clave de IA:** la búsqueda léxica funciona, muestra los pasajes y avisa que la respuesta generativa no está disponible. Nada se inventa.
 - **Sin fuente:** rechazo claro, cero citas, registrado en la auditoría.
 - Colecciones con rol mínimo; quien tiene un rol menor no ve los documentos ni en la búsqueda.
-- Logo/foto de la empresa y mi avatar en el registro; interfaz en pt-BR, inglés y español.
+- Logo/foto de la empresa y avatar en el registro; interfaz en pt-BR, inglés y español.
 
 ## Ejecutar y verificar
 

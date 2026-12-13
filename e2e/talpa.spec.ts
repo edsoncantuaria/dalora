@@ -14,15 +14,15 @@ test("landing, conta, documento, pergunta citada, recusa e avaliação", async (
   const errors: string[] = [];
   page.on("console", (msg) => { if (msg.type() === "error") errors.push(msg.text()); });
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: /Pergunto aos meus documentos/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Pergunta aos documentos/ })).toBeVisible();
   await expect(page.getByText("Notas da margem").first()).toBeVisible();
 
-  await page.getByRole("button", { name: "Criar minha base" }).first().click();
-  await page.getByLabel("Meu nome").fill("Ana Prado");
+  await page.getByRole("button", { name: "Criar base" }).first().click();
+  await page.getByLabel("Nome").fill("Ana Prado");
   await page.getByLabel("Nome da empresa").fill("Empresa Exemplo");
-  await page.getByLabel("Meu e-mail").fill(`ana-${Date.now()}@empresa.com.br`);
-  await page.getByLabel("Minha senha").fill("senha-forte-1");
-  await page.getByRole("dialog").getByRole("button", { name: "Criar minha base" }).click();
+  await page.getByLabel("E-mail").fill(`ana-${Date.now()}@empresa.com.br`);
+  await page.getByLabel("Senha").fill("senha-forte-1");
+  await page.getByRole("dialog").getByRole("button", { name: "Criar base" }).click();
   await expect(page.getByRole("heading", { name: /O que eu quero saber/ })).toBeVisible();
 
   await page.getByRole("button", { name: /Documentos/ }).click();
@@ -37,7 +37,7 @@ test("landing, conta, documento, pergunta citada, recusa e avaliação", async (
 
   await page.getByRole("button", { name: /Perguntar/ }).click();
   await page.getByPlaceholder(/prazo de reembolso/).fill("Qual é o prazo de reembolso?");
-  await page.getByRole("button", { name: "Perguntar aos meus documentos" }).click();
+  await page.getByRole("button", { name: "Perguntar aos documentos" }).click();
   await expect(page.getByText(/resposta generativa está indisponível/)).toBeVisible();
   await expect(page.getByText(/30 dias corridos/).first()).toBeVisible();
 
@@ -48,13 +48,13 @@ test("landing, conta, documento, pergunta citada, recusa e avaliação", async (
   await page.getByRole("button", { name: "Fechar" }).last().click();
 
   await page.getByRole("button", { name: /Foi útil/ }).click();
-  await expect(page.getByText("Obrigado pela avaliação.")).toBeVisible();
+  await expect(page.getByText("Avaliação registrada.")).toBeVisible();
 
   // sem fonte: recusa clara
   await page.getByPlaceholder(/prazo de reembolso/).fill("Qual é a receita de bolo de cenoura?");
-  await page.getByRole("button", { name: "Perguntar aos meus documentos" }).click();
-  await expect(page.getByText(/Sem fonte — recusei responder/)).toBeVisible();
-  await expect(page.getByText(/Não encontrei fonte/)).toBeVisible();
+  await page.getByRole("button", { name: "Perguntar aos documentos" }).click();
+  await expect(page.getByText(/Sem fonte — resposta recusada/)).toBeVisible();
+  await expect(page.getByText(/Sem fonte nos documentos/)).toBeVisible();
 
   await page.getByRole("button", { name: /Auditoria/ }).click();
   await expect(page.getByRole("cell", { name: "Qual é o prazo de reembolso?", exact: true })).toBeVisible();

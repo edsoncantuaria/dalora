@@ -42,7 +42,7 @@ export function createAi(env: AiEnv, fetchFn: FetchFn = fetch): AiProvider {
     },
     async answer(question, citations, locale) {
       if (!configured) {
-        throw new HttpError(503, "Minha resposta generativa está indisponível: falta configurar OPENROUTER_API_KEY e OPENROUTER_CHAT_MODEL. A busca nos documentos continua funcionando abaixo.");
+        throw new HttpError(503, "Resposta generativa indisponível: falta configurar OPENROUTER_API_KEY e OPENROUTER_CHAT_MODEL. A busca nos documentos continua funcionando abaixo.");
       }
       const sources = citations.map((c) =>
         `[${c.n}] ${c.documentTitle}, página ${c.page}${c.section ? `, seção ${c.section}` : ""}:\n${c.excerpt}`).join("\n\n");

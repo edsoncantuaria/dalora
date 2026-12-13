@@ -56,10 +56,10 @@ export async function createCheckout(
   const subId = id("sub");
   let checkoutUrl = ""; let code = ""; let externalId = "";
   if (provider === "pix") {
-    if (!env.pixKey) throw new HttpError(503, "Meu Pix não está configurado: falta PIX_KEY.");
+    if (!env.pixKey) throw new HttpError(503, "Pix não configurado: falta PIX_KEY.");
     code = pixCode(env.pixKey, company.name, env.pixCity, amountCents, subId);
   } else if (provider === "stripe") {
-    if (!env.stripeKey) throw new HttpError(503, "Minha Stripe não está configurada: falta STRIPE_SECRET_KEY.");
+    if (!env.stripeKey) throw new HttpError(503, "Stripe não configurada: falta STRIPE_SECRET_KEY.");
     const form = new URLSearchParams({
       mode: "payment",
       "line_items[0][price_data][currency]": "brl",
@@ -80,7 +80,7 @@ export async function createCheckout(
     const data = (await res.json()) as { id?: string; url?: string };
     checkoutUrl = data.url ?? ""; externalId = data.id ?? "";
   } else if (provider === "mercadopago") {
-    if (!env.mercadoPagoToken) throw new HttpError(503, "Meu Mercado Pago não está configurado: falta MERCADOPAGO_ACCESS_TOKEN.");
+    if (!env.mercadoPagoToken) throw new HttpError(503, "Mercado Pago não configurado: falta MERCADOPAGO_ACCESS_TOKEN.");
     const res = await fetchFn("https://api.mercadopago.com/checkout/preferences", {
       method: "POST",
       headers: { Authorization: `Bearer ${env.mercadoPagoToken}`, "Content-Type": "application/json" },

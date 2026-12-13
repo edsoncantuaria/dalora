@@ -148,9 +148,9 @@ export function toCitations(scored: ScoredChunk[]): Citation[] {
 }
 
 export const REFUSAL: Record<string, string> = {
-  "pt-BR": "Não encontrei fonte nos meus documentos para responder isso. Eu só respondo com trecho citado; envie o documento certo ou reformule a pergunta.",
-  en: "I found no source in my documents to answer that. I only answer with a cited passage; upload the right document or rephrase the question.",
-  es: "No encontré una fuente en mis documentos para responder eso. Solo respondo con un pasaje citado; suba el documento correcto o reformule la pregunta.",
+  "pt-BR": "Sem fonte nos documentos para responder isso. Resposta só com trecho citado; enviar o documento certo ou reformular a pergunta.",
+  en: "No source in the documents to answer that. Answers only with a cited passage; upload the right document or rephrase the question.",
+  es: "Sin fuente en los documentos para responder eso. Respuesta solo con un pasaje citado; subir el documento correcto o reformular la pregunta.",
 };
 
 /** A resposta generativa só vale se citar [n] dentro das fontes entregues. */

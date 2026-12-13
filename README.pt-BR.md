@@ -1,6 +1,6 @@
 # Talpa
 
-Pergunto aos documentos da minha empresa e recebo a resposta com a fonte ao lado. A Talpa é uma base de conhecimento: envio manuais, políticas e contratos (PDF, DOCX, TXT, Markdown), organizo em coleções com permissão por papel e cada resposta cita o trecho exato e a página em notas numeradas na margem. Sem fonte nos meus documentos, a Talpa recusa com clareza em vez de inventar.
+Pergunta aos documentos da empresa, resposta com a fonte ao lado. A Talpa é uma base de conhecimento: manuais, políticas e contratos (PDF, DOCX, TXT, Markdown) em coleções com permissão por papel, e cada resposta cita o trecho exato e a página em notas numeradas na margem. Sem fonte nos documentos, a Talpa recusa com clareza em vez de inventar.
 
 ![Landing da Talpa](docs/assets/landing-1440.png)
 ![Resposta citada com notas na margem](docs/assets/pergunta-1440.png)
@@ -14,7 +14,7 @@ Pergunto aos documentos da minha empresa e recebo a resposta com a fonte ao lado
 - **Sem fonte:** recusa clara, zero citação, registrada na auditoria.
 - Clicar numa citação abre o trecho exato. Avalio cada resposta como útil ou não.
 - Coleções com papel mínimo (leitor/editor/admin/dono); quem tem papel menor não vê os documentos nem na busca.
-- Logo/foto da empresa e meu avatar no cadastro; interface em pt-BR, inglês e espanhol.
+- Logo/foto da empresa e avatar no cadastro; interface em pt-BR, inglês e espanhol.
 
 ## Rodar e conferir
 

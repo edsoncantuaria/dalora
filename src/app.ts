@@ -82,7 +82,7 @@ export function createApp(deps: AppDeps): Hono {
     db.run("INSERT INTO auth_tokens (id, user_id, kind, token_hash, expires_at, used_at) VALUES (?, ?, ?, ?, ?, NULL)",
       id("atk"), user.id, kind, sha256(plain), new Date(Date.now() + 3600_000).toISOString());
     const base = process.env.APP_URL ?? "http://localhost:4173";
-    const subject = kind === "verify" ? "Confirme o seu e-mail na Talpa" : "Recuperar minha senha na Talpa";
+    const subject = kind === "verify" ? "Confirme o seu e-mail na Talpa" : "Recuperar senha na Talpa";
     const link = `${base}/?${kind}=${plain}`;
     await deps.mailer.send(user.email, subject,
       `Olá, ${user.name}. Abra ${link} em até 1 hora. Se não foi você, ignore este e-mail.`);
@@ -284,7 +284,7 @@ export function createApp(deps: AppDeps): Hono {
 
   async function indexDocument(documentId: string, companyId: string, collectionId: string | null, rawText: string): Promise<number> {
     const drafts = chunkText(rawText);
-    if (drafts.length === 0) throw new HttpError(400, "Não encontrei trechos aproveitáveis neste documento.");
+    if (drafts.length === 0) throw new HttpError(400, "Sem trechos aproveitáveis neste documento.");
     let embeddings: number[][] = drafts.map(() => []);
     try { embeddings = await deps.ai.embed(drafts.map((d) => d.text)); } catch { embeddings = drafts.map(() => []); }
     db.tx(() => {
@@ -324,7 +324,7 @@ export function createApp(deps: AppDeps): Hono {
       if (!col || !canAccess(s.role, col.minRole)) throw new HttpError(403, "Você não tem acesso a esta coleção.");
     }
     const buffer = Buffer.from(body.contentBase64, "base64");
-    if (buffer.length > 8_000_000) throw new HttpError(413, "Meu limite é 8 MB por documento.");
+    if (buffer.length > 8_000_000) throw new HttpError(413, "Limite de 8 MB por documento.");
     const extracted = extractDocument(body.filename, buffer);
     const docId = id("doc");
     db.run(`INSERT INTO documents (id, company_id, collection_id, title, filename, mime, size_bytes, pages, raw_text, status, uploaded_by, created_at)
@@ -400,7 +400,7 @@ export function createApp(deps: AppDeps): Hono {
     if (citations.length > 0) {
       if (!deps.ai.configured) {
         status = "lexical"; answer = null;
-        message = "Minha resposta generativa está indisponível: falta configurar a chave de IA (OPENROUTER_API_KEY e OPENROUTER_CHAT_MODEL). Encontrei estes trechos nos seus documentos — eu não invento a resposta.";
+        message = "Resposta generativa indisponível: falta configurar a chave de IA (OPENROUTER_API_KEY e OPENROUTER_CHAT_MODEL). Trechos encontrados nos documentos — sem resposta inventada.";
       } else {
         try {
           const generated = await deps.ai.answer(body.question, citations, body.locale);
@@ -411,7 +411,7 @@ export function createApp(deps: AppDeps): Hono {
           }
         } catch (err) {
           status = "lexical"; answer = null;
-          message = err instanceof HttpError ? err.message : "Minha resposta generativa falhou agora. Veja os trechos encontrados.";
+          message = err instanceof HttpError ? err.message : "Resposta generativa falhou agora. Ver os trechos encontrados.";
         }
       }
     }

@@ -175,7 +175,7 @@ describe("conta, documentos e perguntas", () => {
     });
     const body = (await res.json()) as { status: string; answer: string; citations: unknown[] };
     expect(body.status).toBe("refused");
-    expect(body.answer).toContain("Não encontrei fonte");
+    expect(body.answer).toContain("Sem fonte nos documentos");
     expect(body.citations).toHaveLength(0);
   });
   it("com dublê de embeddings e gerador: resposta citada e avaliação registrada", async () => {
