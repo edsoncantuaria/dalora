@@ -12,6 +12,8 @@ const ICON_PATHS: Record<string, string[]> = {
   close: ["M18 6 6 18", "M6 6l12 12"],
   chevron: ["m6 9 6 6 6-6"],
   file: ["M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z", "M14 2v6h6"],
+  more: ["M12 12h.01", "M19 12h.01", "M5 12h.01"],
+  search: ["M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16z", "m21 21-4.35-4.35"],
 };
 export function Icon({ name }: { name: string }) {
   return (
@@ -33,7 +35,9 @@ export function Info({ text, label }: { text: string; label: string }) {
   );
 }
 
-export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+export function Modal({ title, closeLabel = "Fechar", onClose, children }: {
+  title: string; closeLabel?: string; onClose: () => void; children: ReactNode;
+}) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
     window.addEventListener("keydown", onKey);
@@ -45,10 +49,108 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
         onClick={(e) => e.stopPropagation()}>
         <div className="modal-head">
           <h2>{title}</h2>
-          <button type="button" className="ghost-btn" onClick={onClose} aria-label="Fechar"><Icon name="close" /></button>
+          <button type="button" className="ghost-btn" onClick={onClose} aria-label={closeLabel}><Icon name="close" /></button>
         </div>
         {children}
       </div>
+    </div>
+  );
+}
+
+export function Drawer({ title, subtitle, closeLabel = "Fechar", onClose, children }: {
+  title: string; subtitle?: string; closeLabel?: string; onClose: () => void; children: ReactNode;
+}) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  return (
+    <div className="drawer-backdrop" onClick={onClose}>
+      <aside className="drawer" role="dialog" aria-modal="true" aria-label={title}
+        onClick={(e) => e.stopPropagation()}>
+        <div className="drawer-head">
+          <div>
+            <h2>{title}</h2>
+            {subtitle && <p className="note-meta">{subtitle}</p>}
+          </div>
+          <button type="button" className="ghost-btn" onClick={onClose} aria-label={closeLabel}>
+            <Icon name="close" />
+          </button>
+        </div>
+        <div className="drawer-body">{children}</div>
+      </aside>
+    </div>
+  );
+}
+
+export interface MenuItem { label: string; danger?: boolean; onClick: () => void }
+export function ActionMenu({ label, items }: { label: string; items: MenuItem[] }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const onDoc = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("mousedown", onDoc);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDoc);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, []);
+  if (items.length === 0) return null;
+  return (
+    <div className="action-menu" ref={ref}>
+      <button type="button" className="ghost-btn icon-only" aria-haspopup="menu" aria-expanded={open}
+        aria-label={label} onClick={() => setOpen((v) => !v)}>
+        <Icon name="more" />
+      </button>
+      {open && (
+        <div className="action-menu-list" role="menu" aria-label={label}>
+          {items.map((item) => (
+            <button key={item.label} type="button" role="menuitem"
+              className={item.danger ? "action-menu-item danger" : "action-menu-item"}
+              onClick={() => { setOpen(false); item.onClick(); }}>
+              {item.label}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export interface ToastData {
+  id: number;
+  message: string;
+  tone?: "ok" | "warn" | "error";
+  actionLabel?: string;
+  onAction?: () => void;
+}
+export function Toast({ toast, closeLabel = "Fechar", onClose }: {
+  toast: ToastData | null; closeLabel?: string; onClose: () => void;
+}) {
+  useEffect(() => {
+    if (!toast) return;
+    const timer = window.setTimeout(onClose, 7000);
+    return () => window.clearTimeout(timer);
+  }, [toast, onClose]);
+  if (!toast) return null;
+  const tone = toast.tone ?? "ok";
+  return (
+    <div className={`toast toast-${tone}`} role={tone === "error" ? "alert" : "status"}>
+      <span className="toast-msg">{toast.message}</span>
+      {toast.actionLabel && toast.onAction && (
+        <button type="button" className="secondary-btn toast-action"
+          onClick={() => { toast.onAction?.(); onClose(); }}>
+          {toast.actionLabel}
+        </button>
+      )}
+      <button type="button" className="ghost-btn icon-only" onClick={onClose} aria-label={closeLabel}>
+        <Icon name="close" />
+      </button>
     </div>
   );
 }
@@ -88,8 +190,11 @@ export function UiSelect({ value, options, onChange, label }: {
   );
 }
 
-export function PhotoField({ label, value, onChange }: {
+export function PhotoField({
+  label, value, onChange, changeLabel = "Trocar", uploadLabel = "Enviar foto", removeLabel = "Remover",
+}: {
   label: string; value: string; onChange: (v: string) => void;
+  changeLabel?: string; uploadLabel?: string; removeLabel?: string;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   return (
@@ -100,10 +205,10 @@ export function PhotoField({ label, value, onChange }: {
           ? <img className="photo-preview" src={value} alt={label} />
           : <span className="photo-empty" aria-hidden="true">{label.slice(0, 1)}</span>}
         <button type="button" className="secondary-btn" onClick={() => inputRef.current?.click()}>
-          {value ? "Trocar" : "Enviar foto"}
+          {value ? changeLabel : uploadLabel}
         </button>
         {value && (
-          <button type="button" className="ghost-btn" onClick={() => onChange("")}>Remover</button>
+          <button type="button" className="ghost-btn" onClick={() => onChange("")}>{removeLabel}</button>
         )}
       </div>
       <input ref={inputRef} type="file" accept="image/png,image/jpeg,image/webp" hidden

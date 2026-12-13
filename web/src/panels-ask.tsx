@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { api, type AskResult, type Citation, type Collection } from "./api.js";
+import { api, sanitizeUiError, type AskResult, type Citation, type Collection } from "./api.js";
 import type { Locale, Strings } from "./i18n.js";
-import { Info, Modal, UiSelect } from "./components.js";
+import { Drawer, Info, UiSelect, type ToastData } from "./components.js";
 
 function AnswerText({ result, onCite }: { result: AskResult; onCite: (c: Citation) => void }) {
   if (!result.answer) return null;
@@ -23,8 +23,11 @@ function AnswerText({ result, onCite }: { result: AskResult; onCite: (c: Citatio
   );
 }
 
-export function AskPanel({ t, locale, collections, onAsked }: {
-  t: Strings; locale: Locale; collections: Collection[]; onAsked: () => void;
+export function AskPanel({
+  t, locale, collections, docsCount, canEdit, onAsked, onGoDocuments, onToast,
+}: {
+  t: Strings; locale: Locale; collections: Collection[]; docsCount: number; canEdit: boolean;
+  onAsked: () => void; onGoDocuments: () => void; onToast: (toast: Omit<ToastData, "id">) => void;
 }) {
   const [question, setQuestion] = useState("");
   const [collectionId, setCollectionId] = useState("");
@@ -44,7 +47,7 @@ export function AskPanel({ t, locale, collections, onAsked }: {
       setResult(data);
       onAsked();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Algo falhou.");
+      setError(err instanceof Error ? sanitizeUiError(err.message) : "Algo falhou.");
     } finally { setBusy(false); }
   }
   async function rate(rating: 1 | -1) {
@@ -52,88 +55,101 @@ export function AskPanel({ t, locale, collections, onAsked }: {
     try {
       await api(`/api/questions/${result.id}/rating`, { method: "POST", body: JSON.stringify({ rating }) });
       setRated(true);
-    } catch (err) { setError(err instanceof Error ? err.message : "Algo falhou."); }
+      onToast({ message: t.thanks, tone: "ok" });
+    } catch (err) { setError(err instanceof Error ? sanitizeUiError(err.message) : "Algo falhou."); }
   }
 
+  const noticeText = result
+    ? result.status === "lexical"
+      ? t.lexicalNotice
+      : result.message ? sanitizeUiError(result.message) : ""
+    : "";
+
   return (
-    <section className="ask-layout">
-      <div className="doc-column">
+    <section className="ask-workspace">
+      <div className="page-head">
         <h1>{t.askTitle} <Info text={t.infoAsk} label={t.ask} /></h1>
-        <label className="field-label" htmlFor="question">{t.ask}</label>
-        <textarea id="question" className="question-input" rows={3} value={question}
-          placeholder={t.askPlaceholder} onChange={(e) => setQuestion(e.target.value)} />
-        <div className="ask-row">
+      </div>
+      {docsCount === 0 && (
+        <div className="exception-banner" role="status">
+          <p>{t.emptyBaseNotice}</p>
+          {canEdit && (
+            <button type="button" className="secondary-btn" onClick={onGoDocuments}>
+              {t.uploadCta}
+            </button>
+          )}
+        </div>
+      )}
+      <label className="field-label" htmlFor="question">{t.ask}</label>
+      <textarea id="question" className="question-input" rows={3} value={question}
+        placeholder={t.askPlaceholder} onChange={(e) => setQuestion(e.target.value)} />
+      <div className="ask-row">
+        {collections.length > 0 && (
           <UiSelect label={t.collections} value={collectionId}
             options={[{ value: "", label: t.allCollections },
               ...collections.map((c) => ({ value: c.id, label: c.name }))]}
             onChange={setCollectionId} />
-          <button type="button" className="primary-btn" disabled={busy || question.trim().length < 3}
-            onClick={() => void ask()}>
-            {busy ? t.searching : t.askButton}
-          </button>
-        </div>
-        {error && <p className="alert alert-error" role="alert">✕ {error}</p>}
-        {result && (
-          <article className="answer-sheet">
-            <p className={`badge badge-${result.status}`}>
-              {result.status === "answered" ? `✓ ${t.answeredBadge}`
-                : result.status === "lexical" ? `◐ ${t.lexicalBadge}` : `⊘ ${t.refusedBadge}`}
-            </p>
-            <h2>{t.answerTitle}</h2>
-            {result.message && <p className="alert alert-warn" role="status">⚠ {result.message}</p>}
-            <AnswerText result={result} onCite={setOpenCitation} />
-            {result.status === "lexical" && (
-              <ol className="lexical-list">
+        )}
+        <button type="button" className="primary-btn" disabled={busy || question.trim().length < 3}
+          onClick={() => void ask()}>
+          {busy ? t.searching : t.askButton}
+        </button>
+      </div>
+      {error && <p className="alert alert-error" role="alert">✕ {error}</p>}
+      {result && (
+        <article className="answer-sheet">
+          <p className={`badge badge-${result.status}`}>
+            {result.status === "answered" ? `✓ ${t.answeredBadge}`
+              : result.status === "lexical" ? `◐ ${t.lexicalBadge}` : `⊘ ${t.refusedBadge}`}
+          </p>
+          <h2>{t.answerTitle}</h2>
+          {noticeText && <p className="alert alert-warn" role="status">⚠ {noticeText}</p>}
+          <AnswerText result={result} onCite={setOpenCitation} />
+          {result.citations.length > 0 && (
+            <div className="footnote-block" aria-label={t.marginTitle}>
+              <h3 className="footnote-heading">{t.marginTitle}</h3>
+              <ol className="footnote-list">
                 {result.citations.map((c) => (
-                  <li key={c.chunkId}>
-                    <button type="button" className="cite-ref" onClick={() => setOpenCitation(c)}>[{c.n}]</button>{" "}
-                    {c.excerpt.slice(0, 280)}{c.excerpt.length > 280 ? "…" : ""}
+                  <li key={c.chunkId} className="footnote-item">
+                    <button type="button" className="footnote-btn" onClick={() => setOpenCitation(c)}>
+                      <span className="footnote-row">
+                        <span className="note-n">[{c.n}]</span>
+                        <span className="note-doc">{c.documentTitle}</span>
+                        <span className="note-meta">
+                          {t.page} {c.page}{c.section ? ` · ${t.section}: ${c.section}` : ""}
+                        </span>
+                        <span className="footnote-cta">{t.openExcerpt}</span>
+                      </span>
+                      {result.status === "lexical" && (
+                        <span className="footnote-excerpt">
+                          {c.excerpt.slice(0, 220)}{c.excerpt.length > 220 ? "…" : ""}
+                        </span>
+                      )}
+                    </button>
                   </li>
                 ))}
               </ol>
-            )}
-            <div className="rating-row">
-              {rated ? <span className="muted">✓ {t.thanks}</span> : (
-                <>
-                  <button type="button" className="secondary-btn" onClick={() => void rate(1)}>✓ {t.useful}</button>
-                  <button type="button" className="secondary-btn" onClick={() => void rate(-1)}>✕ {t.notUseful}</button>
-                </>
-              )}
             </div>
-          </article>
-        )}
-      </div>
-      <aside className="margin-column" aria-label={t.marginTitle}>
-        <h2>{t.marginTitle}</h2>
-        <p className="muted">{t.marginHint}</p>
-        {result && result.citations.length > 0 ? (
-          <ol className="margin-notes">
-            {result.citations.map((c) => (
-              <li key={c.chunkId} className="margin-note">
-                <button type="button" className="note-btn" onClick={() => setOpenCitation(c)}>
-                  <span className="note-n">[{c.n}]</span>
-                  <span className="note-doc">{c.documentTitle}</span>
-                  <span className="note-meta">
-                    {t.page} {c.page}{c.section ? ` · ${t.section}: ${c.section}` : ""} · {t.score} {c.score.toFixed(2)}
-                  </span>
-                  <span className="note-excerpt">{c.excerpt.slice(0, 180)}{c.excerpt.length > 180 ? "…" : ""}</span>
-                </button>
-              </li>
-            ))}
-          </ol>
-        ) : (
-          <p className="margin-empty">[1] —</p>
-        )}
-      </aside>
+          )}
+          <div className="rating-row">
+            {rated ? <span className="muted">✓ {t.thanks}</span> : (
+              <>
+                <button type="button" className="secondary-btn" onClick={() => void rate(1)}>✓ {t.useful}</button>
+                <button type="button" className="secondary-btn" onClick={() => void rate(-1)}>✕ {t.notUseful}</button>
+              </>
+            )}
+          </div>
+        </article>
+      )}
       {openCitation && (
-        <Modal title={`${t.excerptTitle} [${openCitation.n}]`} onClose={() => setOpenCitation(null)}>
-          <p className="note-meta">
-            {openCitation.documentTitle} · {t.page} {openCitation.page}
-            {openCitation.section ? ` · ${t.section}: ${openCitation.section}` : ""}
-          </p>
+        <Drawer
+          title={`${t.excerptTitle} [${openCitation.n}]`}
+          subtitle={`${openCitation.documentTitle} · ${t.page} ${openCitation.page}${openCitation.section ? ` · ${t.section}: ${openCitation.section}` : ""} · ${t.score} ${openCitation.score.toFixed(2)}`}
+          closeLabel={t.close}
+          onClose={() => setOpenCitation(null)}>
           <blockquote className="excerpt-full">{openCitation.excerpt}</blockquote>
-          <button type="button" className="primary-btn" onClick={() => setOpenCitation(null)}>{t.close}</button>
-        </Modal>
+          <button type="button" className="secondary-btn" onClick={() => setOpenCitation(null)}>{t.close}</button>
+        </Drawer>
       )}
     </section>
   );

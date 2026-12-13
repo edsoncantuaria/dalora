@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
-import { api, money, type Collection, type Company, type User } from "./api.js";
+import { api, money, sanitizeUiError, type Collection, type Company, type User } from "./api.js";
 import { STRINGS, type Locale } from "./i18n.js";
-import { Avatar, Icon, Modal } from "./components.js";
+import { Avatar, Icon, Modal, Toast, type ToastData } from "./components.js";
 import { LangSwitch } from "./lang-switch.js";
 import { AskPanel } from "./panels-ask.js";
 import { AccountPanel, AuditPanel, CollectionsPanel, DocumentsPanel } from "./panels.js";
@@ -23,7 +23,12 @@ export default function App() {
   const [summary, setSummary] = useState<Summary | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
   const [authMode, setAuthMode] = useState<"login" | "register" | "forgot" | "reset" | null>(null);
-  const [notice, setNotice] = useState("");
+  const [toast, setToast] = useState<ToastData | null>(null);
+  const [highlightNote, setHighlightNote] = useState(false);
+
+  const showToast = useCallback((next: Omit<ToastData, "id">) => {
+    setToast({ ...next, id: Date.now() });
+  }, []);
 
   const refresh = useCallback(async () => {
     const [cols, sum] = await Promise.all([
@@ -44,7 +49,7 @@ export default function App() {
     const verify = params.get("verify");
     if (verify) {
       void api("/api/auth/token", { method: "POST", body: JSON.stringify({ kind: "verify", token: verify }) })
-        .then(() => setNotice(STRINGS[locale].verifyDone))
+        .then(() => showToast({ message: STRINGS[locale].verifyDone, tone: "ok" }))
         .catch(() => undefined);
     }
     if (params.get("reset")) setAuthMode("reset");
@@ -79,7 +84,6 @@ export default function App() {
           <div className="landing-actions">
             {langSelect}
             <button type="button" className="ghost-btn" onClick={() => setAuthMode("login")}>{t.enter}</button>
-            <button type="button" className="primary-btn" onClick={() => setAuthMode("register")}>{t.createAccount}</button>
           </div>
         </header>
         <main className="landing-main">
@@ -87,7 +91,8 @@ export default function App() {
             <h1>{t.tagline}</h1>
             <p className="hero-sub">
               {t.heroSub}<button type="button" className="cite-ref"
-                aria-label={t.marginTitle}>[1]</button>
+                aria-label={t.marginTitle}
+                onClick={() => setHighlightNote((v) => !v)}>[1]</button>
             </p>
             <div className="ask-row">
               <button type="button" className="primary-btn big" onClick={() => setAuthMode("register")}>
@@ -97,7 +102,6 @@ export default function App() {
                 {t.enter}
               </button>
             </div>
-            {notice && <p className="alert alert-ok" role="status">✓ {notice}</p>}
             <h2>{t.howTitle}</h2>
             <ol className="how-list">
               <li>{t.how1}</li><li>{t.how2}</li><li>{t.how3}</li>
@@ -111,19 +115,23 @@ export default function App() {
           <aside className="landing-margin" aria-label={t.marginTitle}>
             <h2>{t.marginTitle}</h2>
             <ol className="margin-notes">
-              <li className="margin-note dark-note">
-                <span className="note-n">[1]</span>
-                <span className="note-doc">Política de reembolso (exemplo fictício)</span>
-                <span className="note-meta">{t.page} 2 · {t.section}: Prazos</span>
-                <span className="note-excerpt">
-                  “O cliente pode pedir reembolso em até 30 dias corridos após a compra,
-                  com o valor devolvido pelo mesmo meio de pagamento.”
-                </span>
+              <li className={highlightNote ? "margin-note highlighted" : "margin-note"}>
+                <div className="dark-note">
+                  <span className="note-n">[1]</span>
+                  <span className="note-doc">Política de reembolso (exemplo fictício)</span>
+                  <span className="note-meta">{t.page} 2 · {t.section}: Prazos</span>
+                  <span className="note-excerpt">
+                    “O cliente pode pedir reembolso em até 30 dias corridos após a compra,
+                    com o valor devolvido pelo mesmo meio de pagamento.”
+                  </span>
+                </div>
               </li>
-              <li className="margin-note dark-note">
-                <span className="note-n">[2]</span>
-                <span className="note-doc">{t.refusedBadge}</span>
-                <span className="note-excerpt">{t.refusalBody}</span>
+              <li className="margin-note">
+                <div className="dark-note">
+                  <span className="note-n">[2]</span>
+                  <span className="note-doc">{t.refusedBadge}</span>
+                  <span className="note-excerpt">{t.refusalBody}</span>
+                </div>
               </li>
             </ol>
             <p className="muted-light">{t.demoNote}</p>
@@ -131,8 +139,10 @@ export default function App() {
         </main>
         {authMode && (
           <AuthModal t={t} locale={locale} mode={authMode} setMode={setAuthMode}
-            onAuthed={(data) => void onAuthed(data)} onNotice={setNotice} />
+            onAuthed={(data) => void onAuthed(data)}
+            onNotice={(message) => showToast({ message, tone: "ok" })} />
         )}
+        <Toast toast={toast} closeLabel={t.close} onClose={() => setToast(null)} />
       </div>
     );
   }
@@ -150,7 +160,7 @@ export default function App() {
         <span className="brand dark-brand">
           {me.company.logo
             ? <img className="company-logo" src={me.company.logo} alt={me.company.name} />
-             : <span className="brand-mark" aria-hidden="true">Ta</span>}
+            : <span className="brand-mark" aria-hidden="true">Ta</span>}
           Talpa <span className="muted">· {me.company.name}</span>
         </span>
         <div className="app-head-actions">
@@ -170,32 +180,26 @@ export default function App() {
         ))}
       </nav>
       <main className="app-main">
-        {summary && (
-          <p className="summary-line">
-            <strong className="num">{summary.documents}</strong> {t.summaryDocs} ·{" "}
-            <strong className="num">{summary.chunks}</strong> {t.summaryChunks} ·{" "}
-            <strong className="num">{summary.questions}</strong> {t.summaryQuestions} ·{" "}
-            <strong className="num">{summary.refused}</strong> {t.summaryRefused} ·{" "}
-            <strong className="num">{summary.useful}</strong> {t.summaryUseful} ·{" "}
-            {summary.aiConfigured ? t.aiOn : t.aiOff}
-          </p>
-        )}
         {tab === "ask" && (
-          <AskPanel t={t} locale={locale} collections={collections} onAsked={bump} />
+          <AskPanel t={t} locale={locale} collections={collections}
+            docsCount={summary?.documents ?? 0} canEdit={me.role !== "viewer"}
+            onAsked={bump} onGoDocuments={() => setTab("documents")} onToast={showToast} />
         )}
         {tab === "documents" && (
           <DocumentsPanel t={t} collections={collections} canEdit={me.role !== "viewer"}
-            refreshKey={refreshKey} onChanged={bump} />
+            refreshKey={refreshKey} onChanged={bump} onGoAsk={() => setTab("ask")} onToast={showToast} />
         )}
         {tab === "collections" && (
-          <CollectionsPanel t={t} collections={collections} role={me.role} onChanged={bump} />
+          <CollectionsPanel t={t} collections={collections} role={me.role}
+            onChanged={bump} onToast={showToast} />
         )}
         {tab === "audit" && <AuditPanel t={t} role={me.role} refreshKey={refreshKey} />}
         {tab === "account" && (
           <AccountPanel t={t} locale={locale} user={me.user} company={me.company} role={me.role}
-            onSaved={(user, company) => setMe({ ...me, user, company })} />
+            onSaved={(user, company) => setMe({ ...me, user, company })} onToast={showToast} />
         )}
       </main>
+      <Toast toast={toast} closeLabel={t.close} onClose={() => setToast(null)} />
     </div>
   );
 }
@@ -231,7 +235,7 @@ function AuthModal({ t, locale, mode, setMode, onAuthed, onNotice }: {
         const data = await api<{ message: string }>("/api/auth/forgot", {
           method: "POST", body: JSON.stringify({ email }),
         });
-        onNotice(data.message);
+        onNotice(sanitizeUiError(data.message));
         setMode(null);
       } else {
         const resetToken = new URLSearchParams(window.location.search).get("reset") ?? "";
@@ -241,10 +245,10 @@ function AuthModal({ t, locale, mode, setMode, onAuthed, onNotice }: {
         onNotice(t.verifyDone);
         setMode("login");
       }
-    } catch (err) { setError(err instanceof Error ? err.message : "Algo falhou."); }
+    } catch (err) { setError(err instanceof Error ? sanitizeUiError(err.message) : "Algo falhou."); }
   }
   return (
-    <Modal title={title} onClose={() => setMode(null)}>
+    <Modal title={title} closeLabel={t.close} onClose={() => setMode(null)}>
       {error && <p className="alert alert-error" role="alert">✕ {error}</p>}
       {mode === "register" && (
         <>

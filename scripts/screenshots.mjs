@@ -31,7 +31,7 @@ try {
     await page.evaluate(() => localStorage.setItem("talpa-session", "1"));
     await page.context().addCookies([{ name, value, url: BASE }]);
     await page.goto(BASE);
-    await page.getByRole("heading", { name: /O que eu quero saber/ }).waitFor();
+    await page.getByRole("heading", { name: /Pergunta aos documentos/ }).waitFor();
     await page.getByPlaceholder(/prazo de reembolso/).fill("Qual é o prazo de reembolso para o cliente?");
     await page.getByRole("button", { name: "Perguntar aos documentos" }).click();
     await page.getByText(/30 dias corridos/).first().waitFor();
