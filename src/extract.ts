@@ -39,7 +39,7 @@ function unzipEntry(buffer: Buffer, wanted: string): Buffer | null {
 
 export function extractDocx(buffer: Buffer): Extracted {
   const xmlBuffer = unzipEntry(buffer, "word/document.xml");
-  if (!xmlBuffer) throw new HttpError(400, "Não consegui ler este DOCX: falta o documento interno word/document.xml.");
+  if (!xmlBuffer) throw new HttpError(400, "Não foi possível ler este DOCX: falta o documento interno word/document.xml.");
   const xml = xmlBuffer.toString("utf8");
   const paragraphs: string[] = [];
   for (const match of xml.matchAll(/<w:p[\s>][\s\S]*?<\/w:p>/g)) {
@@ -122,5 +122,5 @@ export function extractDocument(filename: string, buffer: Buffer): Extracted {
     const pages = text.split("\f").length;
     return { text, pages, kind: lower.endsWith(".txt") ? "txt" : "md" };
   }
-  throw new HttpError(400, "Eu leio PDF, DOCX, TXT e Markdown (.md). Converta o arquivo e me envie de novo.");
+  throw new HttpError(400, "Formatos aceitos: PDF, DOCX, TXT e Markdown (.md). Converta o arquivo e envie de novo.");
 }

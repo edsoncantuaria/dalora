@@ -160,7 +160,7 @@ export function createApp(deps: AppDeps): Hono {
     const user = db.get<User>(`SELECT ${USER_COLS} FROM users WHERE email = ?`, body.email.toLowerCase());
     if (user) await sendAuthMail(user, "reset");
     else if (!deps.mailer.configured) await deps.mailer.send(body.email, "", "");
-    return c.json({ ok: true, message: "Se este e-mail tiver conta, eu envio o link de recuperação." });
+    return c.json({ ok: true, message: "Se este e-mail tiver conta, o link de recuperação será enviado." });
   });
 
   app.post("/api/auth/token", async (c) => {
@@ -407,7 +407,7 @@ export function createApp(deps: AppDeps): Hono {
           if (validateAnswer(generated, citations.length)) { status = "answered"; answer = generated; }
           else {
             status = "lexical"; answer = null;
-            message = "A resposta gerada veio sem citação válida, então eu a descartei. Veja os trechos encontrados.";
+            message = "A resposta gerada veio sem citação válida e foi descartada. Veja os trechos encontrados.";
           }
         } catch (err) {
           status = "lexical"; answer = null;

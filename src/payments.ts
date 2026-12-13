@@ -51,7 +51,7 @@ export async function createCheckout(
 ): Promise<SubscriptionRow> {
   const price = PLANS[plan].priceCents;
   if (amountCents < 100 || amountCents > price) {
-    throw new HttpError(400, `Eu aceito pagar uma parte agora entre R$ 1,00 e o valor do plano (${(price / 100).toFixed(2)}).`);
+    throw new HttpError(400, `O pagamento parcial agora deve ficar entre R$ 1,00 e o valor do plano (${(price / 100).toFixed(2)}).`);
   }
   const subId = id("sub");
   let checkoutUrl = ""; let code = ""; let externalId = "";
@@ -101,7 +101,7 @@ export async function createCheckout(
      installments, checkout_url, pix_code, external_id, created_at) VALUES (?, ?, ?, ?, 'pending', ?, 0, ?, ?, ?, ?, ?)`,
     subId, company.id, plan, provider, amountCents, installments, checkoutUrl, code, externalId, nowIso());
   const row = db.get<SubscriptionRow>(`SELECT ${COLS} FROM subscriptions WHERE id = ?`, subId);
-  if (!row) throw new HttpError(500, "Não consegui gravar a cobrança.");
+  if (!row) throw new HttpError(500, "Não foi possível gravar a cobrança.");
   return row;
 }
 
