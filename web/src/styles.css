@@ -116,6 +116,33 @@ strong { font-weight: 600; }
   border-radius: 4px; cursor: pointer; color: var(--ink); min-height: 36px;
 }
 .ui-select-list button:hover, .ui-select-list button.selected { background: var(--bg); }
+.lang-switch { position: relative; flex: none; }
+.lang-botao {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 6px 8px;
+  border: 1px solid var(--line); border-radius: 6px; background: #fff; color: var(--ink);
+  font-weight: 500; cursor: pointer;
+}
+.lang-botao:hover { background: var(--bg); }
+.lang-flag {
+  width: 20px; height: 15px; flex: none; display: block; object-fit: cover;
+  border: 1px solid #c9cfd6; border-radius: 2px; background: #fff;
+}
+.lang-seta { color: var(--muted); font-size: 11px; line-height: 1; }
+.lang-lista {
+  position: absolute; z-index: 60; right: 0; top: calc(100% + 4px); min-width: 176px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 6px;
+  box-shadow: 0 8px 24px rgba(26, 29, 33, 0.08); padding: 4px;
+}
+.lang-lista button {
+  width: 100%; display: flex; align-items: center; gap: 8px; text-align: left;
+  background: none; border: none; padding: 6px 8px; border-radius: 4px;
+  min-height: 32px; cursor: pointer; color: var(--ink);
+}
+.lang-lista button:hover, .lang-lista button[aria-selected="true"] { background: var(--bg); }
+.lang-lista button[aria-selected="true"] { font-weight: 600; box-shadow: inset 2px 0 0 var(--accent); }
+.lang-nome { flex: 1; }
+.lang-codigo { color: var(--muted); font-size: 12px; font-weight: 500; }
+.lang-ativo { color: var(--accent); font-weight: 600; }
 .file-btn {
   display: inline-flex; gap: 8px; align-items: center; background: #fff; color: var(--ink);
   border: 1px solid var(--line); border-radius: 6px; padding: 8px 14px; cursor: pointer;

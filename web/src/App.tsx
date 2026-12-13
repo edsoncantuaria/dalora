@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, money, type Collection, type Company, type User } from "./api.js";
 import { STRINGS, type Locale } from "./i18n.js";
-import { Avatar, Icon, Modal, UiSelect } from "./components.js";
+import { Avatar, Icon, Modal } from "./components.js";
+import { LangSwitch } from "./lang-switch.js";
 import { AskPanel } from "./panels-ask.js";
 import { AccountPanel, AuditPanel, CollectionsPanel, DocumentsPanel } from "./panels.js";
 
@@ -68,13 +69,7 @@ export default function App() {
     void refresh().catch(() => undefined);
   }, [refresh]);
 
-  const langSelect = (
-    <UiSelect label={t.language} value={locale} onChange={(v) => setLocale(v as Locale)}
-      options={[
-        { value: "pt-BR", label: "Português" }, { value: "en", label: "English" },
-        { value: "es", label: "Español" },
-      ]} />
-  );
+  const langSelect = <LangSwitch locale={locale} label={t.language} onChange={setLocale} />;
 
   if (!me) {
     return (
