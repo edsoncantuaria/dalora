@@ -33,7 +33,7 @@ try {
     await page.goto(BASE);
     await page.getByRole("heading", { name: /O que eu quero saber/ }).waitFor();
     await page.getByPlaceholder(/prazo de reembolso/).fill("Qual é o prazo de reembolso para o cliente?");
-    await page.getByRole("button", { name: "Perguntar aos meus documentos" }).click();
+    await page.getByRole("button", { name: "Perguntar aos documentos" }).click();
     await page.getByText(/30 dias corridos/).first().waitFor();
     await page.waitForTimeout(500);
     await page.screenshot({ path: `capturas/pergunta-${width}.png` });

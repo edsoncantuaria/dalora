@@ -52,7 +52,7 @@ export function extractDocx(buffer: Buffer): Extracted {
     paragraphs.push(heading ? `${"#".repeat(Number(heading[1] ?? heading[2] ?? 1))} ${line}` : line);
   }
   const text = paragraphs.join("\n\n");
-  if (!text.trim()) throw new HttpError(400, "Não encontrei texto neste DOCX.");
+  if (!text.trim()) throw new HttpError(400, "Sem texto neste DOCX.");
   return { text, pages: 1, kind: "docx" };
 }
 
@@ -107,7 +107,7 @@ export function extractPdf(buffer: Buffer): Extracted {
     if (text) pages.push(text);
   }
   if (pages.length === 0) {
-    throw new HttpError(400, "Não encontrei texto extraível neste PDF. Se ele for escaneado (imagem), passe um OCR antes de me enviar.");
+    throw new HttpError(400, "Sem texto extraível neste PDF. Se ele for escaneado (imagem), passar OCR antes do envio.");
   }
   return { text: pages.join("\n\f\n"), pages: pages.length, kind: "pdf" };
 }

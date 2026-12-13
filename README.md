@@ -1,6 +1,6 @@
 # Talpa
 
-I ask my company's documents and get an answer with the source beside it. Talpa is a company knowledge base: I upload manuals, policies and contracts (PDF, DOCX, TXT, Markdown), organize them in collections with role permissions, and every answer cites the exact passage and page in numbered margin notes. When my documents hold no source, Talpa refuses clearly instead of inventing.
+Questions to company documents, answers with the source beside them. Talpa is a company knowledge base: manuals, policies and contracts (PDF, DOCX, TXT, Markdown) in collections with role permissions, and every answer cites the exact passage and page in numbered margin notes. When the documents hold no source, Talpa refuses clearly instead of inventing.
 
 ![Talpa landing](docs/assets/landing-1440.png)
 ![Cited answer with margin notes](docs/assets/pergunta-1440.png)
@@ -14,7 +14,7 @@ I ask my company's documents and get an answer with the source beside it. Talpa 
 - **No source:** a clear refusal, zero citations, logged in the audit trail.
 - Clicking a citation opens the exact passage. I rate each answer useful or not; questions, ratings, uploads and reindexing land in the audit log.
 - Collections have a minimum role (viewer/editor/admin/owner); lower roles never see those documents, including in search.
-- Company logo/photo and my avatar in registration, custom modal/select/file components, UI in pt-BR, English and Spanish.
+- Company logo/photo and avatar in registration, custom modal/select/file components, UI in pt-BR, English and Spanish.
 
 ## Run
 
