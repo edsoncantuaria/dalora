@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, money, type Collection, type Company, type User } from "./api.js";
 import { STRINGS, type Locale } from "./i18n.js";
-import { Avatar, Modal, UiSelect } from "./components.js";
+import { Avatar, Icon, Modal, UiSelect } from "./components.js";
 import { AskPanel } from "./panels-ask.js";
 import { AccountPanel, AuditPanel, CollectionsPanel, DocumentsPanel } from "./panels.js";
 
@@ -80,10 +80,10 @@ export default function App() {
     return (
       <div className="landing">
         <header className="landing-head">
-          <span className="brand"><span className="brand-note">[1]</span> Talpa</span>
+          <span className="brand"><span className="brand-mark" aria-hidden="true">Ta</span> Talpa</span>
           <div className="landing-actions">
             {langSelect}
-            <button type="button" className="ghost-btn light" onClick={() => setAuthMode("login")}>{t.enter}</button>
+            <button type="button" className="ghost-btn" onClick={() => setAuthMode("login")}>{t.enter}</button>
             <button type="button" className="primary-btn" onClick={() => setAuthMode("register")}>{t.createAccount}</button>
           </div>
         </header>
@@ -91,14 +91,14 @@ export default function App() {
           <div className="landing-doc">
             <h1>{t.tagline}</h1>
             <p className="hero-sub">
-              {t.heroSub}<button type="button" className="cite-ref light-ref"
+              {t.heroSub}<button type="button" className="cite-ref"
                 aria-label={t.marginTitle}>[1]</button>
             </p>
             <div className="ask-row">
               <button type="button" className="primary-btn big" onClick={() => setAuthMode("register")}>
                 {t.createAccount}
               </button>
-              <button type="button" className="secondary-btn light-outline" onClick={() => setAuthMode("login")}>
+              <button type="button" className="secondary-btn" onClick={() => setAuthMode("login")}>
                 {t.enter}
               </button>
             </div>
@@ -143,11 +143,11 @@ export default function App() {
   }
 
   const tabs: { key: Tab; label: string; icon: string }[] = [
-    { key: "ask", label: t.ask, icon: "[?]" },
-    { key: "documents", label: t.documents, icon: "▤" },
-    { key: "collections", label: t.collections, icon: "▦" },
-    { key: "audit", label: t.audit, icon: "☰" },
-    { key: "account", label: t.account, icon: "◉" },
+    { key: "ask", label: t.ask, icon: "ask" },
+    { key: "documents", label: t.documents, icon: "documents" },
+    { key: "collections", label: t.collections, icon: "collections" },
+    { key: "audit", label: t.audit, icon: "audit" },
+    { key: "account", label: t.account, icon: "account" },
   ];
   return (
     <div className="app-shell">
@@ -155,7 +155,7 @@ export default function App() {
         <span className="brand dark-brand">
           {me.company.logo
             ? <img className="company-logo" src={me.company.logo} alt={me.company.name} />
-            : <span className="brand-note">[1]</span>}
+             : <span className="brand-mark" aria-hidden="true">Ta</span>}
           Talpa <span className="muted">· {me.company.name}</span>
         </span>
         <div className="app-head-actions">
@@ -170,7 +170,7 @@ export default function App() {
           <button key={item.key} type="button" aria-current={tab === item.key ? "page" : undefined}
             className={tab === item.key ? "nav-btn active" : "nav-btn"}
             onClick={() => setTab(item.key)}>
-            <span aria-hidden="true">{item.icon}</span> {item.label}
+            <Icon name={item.icon} /> {item.label}
           </button>
         ))}
       </nav>
@@ -182,7 +182,7 @@ export default function App() {
             <strong className="num">{summary.questions}</strong> {t.summaryQuestions} ·{" "}
             <strong className="num">{summary.refused}</strong> {t.summaryRefused} ·{" "}
             <strong className="num">{summary.useful}</strong> {t.summaryUseful} ·{" "}
-            {summary.aiConfigured ? `✓ ${t.aiOn}` : `◐ ${t.aiOff}`}
+            {summary.aiConfigured ? t.aiOn : t.aiOff}
           </p>
         )}
         {tab === "ask" && (

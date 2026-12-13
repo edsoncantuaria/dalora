@@ -1,12 +1,33 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { imageToDataUrl } from "./api.js";
 
+
+const ICON_PATHS: Record<string, string[]> = {
+  ask: ["M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"],
+  documents: ["M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z", "M14 2v6h6", "M9 13h6", "M9 17h6"],
+  collections: ["M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"],
+  audit: ["M8 6h13", "M8 12h13", "M8 18h13", "M3.5 6h.01", "M3.5 12h.01", "M3.5 18h.01"],
+  account: ["M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2", "M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"],
+  info: ["M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z", "M12 16v-4", "M12 8h.01"],
+  close: ["M18 6 6 18", "M6 6l12 12"],
+  chevron: ["m6 9 6 6 6-6"],
+  file: ["M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z", "M14 2v6h6"],
+};
+export function Icon({ name }: { name: string }) {
+  return (
+    <svg className="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {(ICON_PATHS[name] ?? []).map((d) => <path key={d} d={d} />)}
+    </svg>
+  );
+}
+
 export function Info({ text, label }: { text: string; label: string }) {
   const [open, setOpen] = useState(false);
   return (
     <span className="info-wrap">
       <button type="button" className="info-btn" aria-label={label} aria-expanded={open}
-        onClick={() => setOpen((v) => !v)}>ⓘ</button>
+        onClick={() => setOpen((v) => !v)}><Icon name="info" /></button>
       {open && <span className="info-pop" role="note">{text}</span>}
     </span>
   );
@@ -24,7 +45,7 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
         onClick={(e) => e.stopPropagation()}>
         <div className="modal-head">
           <h2>{title}</h2>
-          <button type="button" className="ghost-btn" onClick={onClose} aria-label="Fechar">✕</button>
+          <button type="button" className="ghost-btn" onClick={onClose} aria-label="Fechar"><Icon name="close" /></button>
         </div>
         {children}
       </div>
@@ -50,7 +71,7 @@ export function UiSelect({ value, options, onChange, label }: {
     <div className="ui-select" ref={ref}>
       <button type="button" className="ui-select-btn" aria-haspopup="listbox" aria-expanded={open}
         aria-label={label} onClick={() => setOpen((v) => !v)}>
-        <span>{current?.label ?? value}</span><span aria-hidden="true">▾</span>
+        <span>{current?.label ?? value}</span><Icon name="chevron" />
       </button>
       {open && (
         <ul className="ui-select-list" role="listbox" aria-label={label}>
@@ -103,7 +124,7 @@ export function FileField({ label, file, onChange }: {
   return (
     <div className="photo-field">
       <button type="button" className="file-btn" onClick={() => inputRef.current?.click()}>
-        <span aria-hidden="true">▤</span> {file ? file.name : label}
+        <Icon name="file" /> {file ? file.name : label}
       </button>
       {file && <span className="muted">{Math.max(1, Math.round(file.size / 1024))} KB</span>}
       <input ref={inputRef} type="file" accept=".pdf,.docx,.txt,.md,.markdown" hidden
