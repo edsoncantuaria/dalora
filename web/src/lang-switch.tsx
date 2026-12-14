@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { Locale } from "./i18n.js";
+import { StateChevron } from "./components.js";
 import flagBr from "./assets/flags/br.svg";
 import flagUs from "./assets/flags/us.svg";
 import flagEs from "./assets/flags/es.svg";
@@ -34,7 +35,7 @@ export function LangSwitch({ locale, label, onChange }: {
         aria-label={`${label}: ${current.aria}`} onClick={() => setOpen((v) => !v)}>
         <img className="lang-flag" src={current.flag} alt="" aria-hidden="true" width={20} height={15} />
         <span>{current.short}</span>
-        <span className="lang-seta" aria-hidden="true">▾</span>
+        <StateChevron open={open} size={14} className="lang-seta" />
       </button>
       {open && (
         <div className="lang-lista" role="listbox" aria-label={label}>

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { MorphIcon } from "morphicons/react";
 import { imageToDataUrl } from "./api.js";
 
 
@@ -21,6 +22,28 @@ export function Icon({ name }: { name: string }) {
       strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       {(ICON_PATHS[name] ?? []).map((d) => <path key={d} d={d} />)}
     </svg>
+  );
+}
+
+/** Chevron de estado (fechado/aberto) com morph de mola; respeita reduced-motion do sistema. */
+export function StateChevron({
+  open,
+  size = 16,
+  className = "icon",
+}: {
+  open: boolean;
+  size?: number;
+  className?: string;
+}) {
+  return (
+    <MorphIcon
+      className={className}
+      icon={open ? "M6 15l6-6 6 6" : "m6 9 6 6 6-6"}
+      size={size}
+      strokeWidth={1.5}
+      reducedMotion="user"
+      aria-hidden="true"
+    />
   );
 }
 
@@ -173,7 +196,7 @@ export function UiSelect({ value, options, onChange, label }: {
     <div className="ui-select" ref={ref}>
       <button type="button" className="ui-select-btn" aria-haspopup="listbox" aria-expanded={open}
         aria-label={label} onClick={() => setOpen((v) => !v)}>
-        <span>{current?.label ?? value}</span><Icon name="chevron" />
+        <span>{current?.label ?? value}</span><StateChevron open={open} />
       </button>
       {open && (
         <ul className="ui-select-list" role="listbox" aria-label={label}>

@@ -127,7 +127,7 @@ strong { font-weight: 600; }
   width: 20px; height: 15px; flex: none; display: block; object-fit: cover;
   border: 1px solid #c9cfd6; border-radius: 2px; background: #fff;
 }
-.lang-seta { color: var(--muted); font-size: 11px; line-height: 1; }
+.lang-seta { color: var(--muted); flex: none; }
 .lang-lista {
   position: absolute; z-index: 60; right: 0; top: calc(100% + 4px); min-width: 176px;
   background: var(--surface); border: 1px solid #cfd4dc; border-radius: 6px; padding: 4px;
