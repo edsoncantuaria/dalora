@@ -124,7 +124,8 @@ export function createApp(deps: AppDeps): Hono {
     audit(company.id, user.id, "company.created", company.name);
     if (deps.mailer.configured) await sendAuthMail(user, "verify");
     startSession(c, user.id, company.id);
-    return c.json({ user: publicUser(user), company, role: "owner" }, 201);
+    return c.json({ user: publicUser(user), company, role: "owner",
+      memberships: [{ companyId: company.id, name: company.name, role: "owner" }] }, 201);
   });
 
   app.post("/api/auth/login", async (c) => {
@@ -139,7 +140,10 @@ export function createApp(deps: AppDeps): Hono {
     if (!member) throw new HttpError(401, "Sua conta não está em nenhuma empresa.");
     const company = db.get<Company>(`SELECT ${COMPANY_COLS} FROM companies WHERE id = ?`, member.companyId);
     startSession(c, user.id, member.companyId);
-    return c.json({ user: publicUser(user), company, role: member.role });
+    const memberships = db.all<{ companyId: string; name: string; role: string }>(
+      "SELECT m.company_id AS companyId, co.name, m.role FROM members m JOIN companies co ON co.id = m.company_id WHERE m.user_id = ? ORDER BY co.name",
+      user.id);
+    return c.json({ user: publicUser(user), company, role: member.role, memberships });
   });
 
   app.post("/api/auth/logout", (c) => {
@@ -151,7 +155,24 @@ export function createApp(deps: AppDeps): Hono {
 
   app.get("/api/me", (c) => {
     const s = session(c);
-    return c.json({ user: publicUser(s.user), company: s.company, role: s.role, aiConfigured: deps.ai.configured });
+    const memberships = db.all<{ companyId: string; name: string; role: string }>(
+      "SELECT m.company_id AS companyId, co.name, m.role FROM members m JOIN companies co ON co.id = m.company_id WHERE m.user_id = ? ORDER BY co.name",
+      s.user.id);
+    return c.json({ user: publicUser(s.user), company: s.company, role: s.role, aiConfigured: deps.ai.configured, memberships });
+  });
+
+  app.post("/api/auth/company", async (c) => {
+    const match = /(?:^|;\s*)talpa_session=([^;]+)/.exec(c.req.header("cookie") ?? "");
+    if (!match?.[1]) throw new HttpError(401, "Entre na sua conta para continuar.");
+    const row = db.get<{ userId: string }>("SELECT user_id AS userId FROM sessions WHERE token_hash = ? AND expires_at >= ?",
+      sha256(match[1]), nowIso());
+    const body = z.object({ companyId: z.string().min(4) }).parse(await c.req.json());
+    if (!row) throw new HttpError(401, "Sua sessão expirou. Entre de novo.");
+    const member = db.get<{ role: string }>("SELECT role FROM members WHERE company_id = ? AND user_id = ?",
+      body.companyId, row.userId);
+    if (!member) throw new HttpError(403, "Esta conta não pertence a essa empresa.");
+    startSession(c, row.userId, body.companyId);
+    return c.json({ ok: true, role: member.role });
   });
 
   app.post("/api/auth/forgot", async (c) => {
@@ -272,6 +293,20 @@ export function createApp(deps: AppDeps): Hono {
     audit(s.company.id, s.user.id, "collection.created", collection.name);
     return c.json({ collection }, 201);
   });
+  app.put("/api/collections/:id", async (c) => {
+    const s = session(c); requireRole(s, "editor");
+    const body = z.object({
+      name: z.string().min(2), description: z.string().max(300).default(""),
+      minRole: roleField.optional(),
+    }).parse(await c.req.json());
+    const existing = db.get<{ id: string }>("SELECT id FROM collections WHERE id = ? AND company_id = ?",
+      c.req.param("id"), s.company.id);
+    if (!existing) throw new HttpError(404, "Coleção não encontrada.");
+    db.run("UPDATE collections SET name = ?, description = ?, min_role = COALESCE(?, min_role) WHERE id = ? AND company_id = ?",
+      body.name.trim(), body.description.trim(), body.minRole ?? null, existing.id, s.company.id);
+    audit(s.company.id, s.user.id, "collection.updated", body.name.trim());
+    return c.json({ ok: true });
+  });
   app.delete("/api/collections/:id", (c) => {
     const s = session(c); requireRole(s, "admin");
     db.tx(() => {
@@ -347,6 +382,57 @@ export function createApp(deps: AppDeps): Hono {
     return c.json({ ok: true, chunks });
   });
 
+  app.put("/api/documents/:id", async (c) => {
+    const s = session(c); requireRole(s, "editor");
+    const doc = db.get<{ id: string; collectionId: string | null }>(
+      "SELECT id, collection_id AS collectionId FROM documents WHERE id = ? AND company_id = ?",
+      c.req.param("id"), s.company.id);
+    if (!doc) throw new HttpError(404, "Documento não encontrado.");
+    const body = z.object({
+      title: z.string().min(2).max(160).optional(),
+      filename: z.string().min(3).max(200).optional(),
+      contentBase64: z.string().min(4).max(12_000_000).optional(),
+    }).parse(await c.req.json());
+    if ((body.contentBase64 && !body.filename) || (!body.contentBase64 && body.filename)) {
+      throw new HttpError(400, "Trocar o conteúdo exige o arquivo novo junto.");
+    }
+    let pages: number | null = null; let rawText: string | null = null; let mime: string | null = null; let size: number | null = null;
+    if (body.contentBase64) {
+      const buffer = Buffer.from(body.contentBase64, "base64");
+      if (buffer.length > 8_000_000) throw new HttpError(413, "Limite de 8 MB por documento.");
+      const extracted = extractDocument(body.filename ?? "", buffer);
+      pages = extracted.pages; rawText = extracted.text; mime = extracted.kind; size = buffer.length;
+    }
+    db.run(
+      `UPDATE documents SET title = COALESCE(?, title), raw_text = COALESCE(?, raw_text), pages = COALESCE(?, pages),
+       mime = COALESCE(?, mime), size_bytes = COALESCE(?, size_bytes) WHERE id = ? AND company_id = ?`,
+      body.title?.trim() ?? null, rawText, pages, mime, size, doc.id, s.company.id);
+    const fresh = db.get<{ title: string; rawText: string }>(
+      "SELECT title, raw_text AS rawText FROM documents WHERE id = ?", doc.id);
+    const chunks = await indexDocument(doc.id, s.company.id, doc.collectionId, fresh?.rawText ?? "");
+    audit(s.company.id, s.user.id, "document.edited", `${fresh?.title ?? doc.id} (${chunks} trechos)`);
+    return c.json({ ok: true, chunks });
+  });
+
+  app.post("/api/documents/:id/archive", (c) => {
+    const s = session(c); requireRole(s, "editor");
+    const doc = db.get<{ id: string; title: string }>(
+      "SELECT id, title FROM documents WHERE id = ? AND company_id = ?", c.req.param("id"), s.company.id);
+    if (!doc) throw new HttpError(404, "Documento não encontrado.");
+    db.run("UPDATE documents SET status = 'archived' WHERE id = ? AND company_id = ?", doc.id, s.company.id);
+    audit(s.company.id, s.user.id, "document.archived", doc.title);
+    return c.json({ ok: true });
+  });
+  app.post("/api/documents/:id/restore", (c) => {
+    const s = session(c); requireRole(s, "editor");
+    const doc = db.get<{ id: string; title: string }>(
+      "SELECT id, title FROM documents WHERE id = ? AND company_id = ?", c.req.param("id"), s.company.id);
+    if (!doc) throw new HttpError(404, "Documento não encontrado.");
+    db.run("UPDATE documents SET status = 'indexed' WHERE id = ? AND company_id = ?", doc.id, s.company.id);
+    audit(s.company.id, s.user.id, "document.restored", doc.title);
+    return c.json({ ok: true });
+  });
+
   app.delete("/api/documents/:id", (c) => {
     const s = session(c); requireRole(s, "editor");
     db.tx(() => {
@@ -382,7 +468,7 @@ export function createApp(deps: AppDeps): Hono {
        ch.section, ch.text, ch.embedding, d.title AS documentTitle, COALESCE(col.min_role, 'viewer') AS minRole
        FROM chunks ch JOIN documents d ON d.id = ch.document_id
        LEFT JOIN collections col ON col.id = ch.collection_id
-       WHERE ch.company_id = ? ${body.collectionId ? "AND ch.collection_id = ?" : ""}`,
+       WHERE ch.company_id = ? AND d.status = 'indexed' ${body.collectionId ? "AND ch.collection_id = ?" : ""}`,
       ...(body.collectionId ? [s.company.id, body.collectionId] : [s.company.id]));
     const visible = rows.filter((r) => canAccess(s.role, r.minRole));
     let queryEmbedding: number[] | null = null;
@@ -469,6 +555,49 @@ export function createApp(deps: AppDeps): Hono {
       plan: s.company.plan, aiConfigured: deps.ai.configured,
       plans: Object.entries(PLANS).map(([key, p]) => ({ key, ...p })),
     });
+  });
+
+  function toCsv(rows: Record<string, unknown>[]): string {
+    if (rows.length === 0) return "";
+    const headers = Object.keys(rows[0] ?? {});
+    const cell = (value: unknown) => `"${String(value ?? "").replace(/"/g, '""').replace(/\r?\n/g, " ")}"`;
+    return [headers.join(","), ...rows.map((r) => headers.map((h) => cell(r[h])).join(","))].join("\n");
+  }
+  app.get("/api/export/:kind", (c) => {
+    const s = session(c);
+    const kind = c.req.param("kind");
+    const format = c.req.query("format") === "json" ? "json" : "csv";
+    let rows: Record<string, unknown>[];
+    if (kind === "questions") {
+      rows = db.all(
+        `SELECT q.id, q.question, q.status, q.rating, u.name AS userName, q.created_at AS createdAt
+         FROM questions q JOIN users u ON u.id = q.user_id WHERE q.company_id = ? ORDER BY q.created_at DESC`,
+        s.company.id);
+    } else if (kind === "documents") {
+      const all = db.all<Record<string, unknown>>(
+        `SELECT d.title, d.filename, d.mime, d.pages, d.status, d.created_at AS createdAt,
+         (SELECT COUNT(*) FROM chunks ch WHERE ch.document_id = d.id) AS chunks,
+         COALESCE(col.min_role, 'viewer') AS minRole
+         FROM documents d LEFT JOIN collections col ON col.id = d.collection_id
+         WHERE d.company_id = ? ORDER BY d.created_at DESC`, s.company.id);
+      rows = all.filter((r) => canAccess(s.role, String(r.minRole)));
+    } else if (kind === "audit") {
+      if (!canAccess(s.role, "admin")) throw new HttpError(403, "Auditoria fica para admin e dono.");
+      rows = db.all(
+        `SELECT a.action, a.detail, a.created_at AS createdAt, u.name AS userName
+         FROM audit a LEFT JOIN users u ON u.id = a.user_id WHERE a.company_id = ? ORDER BY a.created_at DESC`,
+        s.company.id);
+    } else {
+      throw new HttpError(404, "Exportação inexistente.");
+    }
+    audit(s.company.id, s.user.id, `export.${kind}`, format);
+    const stamp = new Date().toISOString().slice(0, 10);
+    if (format === "json") {
+      c.header("Content-Disposition", `attachment; filename="talpa-${kind}-${stamp}.json"`);
+      return c.json({ [kind]: rows });
+    }
+    c.header("Content-Disposition", `attachment; filename="talpa-${kind}-${stamp}.csv"`);
+    return c.body(toCsv(rows), 200, { "Content-Type": "text/csv; charset=utf-8" });
   });
 
   registerBilling(app, deps, { session, requireRole, audit });

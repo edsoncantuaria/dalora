@@ -1,56 +1,51 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { MorphIcon } from "morphicons/react";
+import {
+  Archive, ArchiveRestore, BookOpenCheck, ChevronDown, CircleUser, ClipboardList,
+  CreditCard, Download, FileText, FolderOpen, Info as InfoIcon, LogOut, MoreHorizontal,
+  MessageCircleQuestion, Pencil, Plus, RefreshCw, Search, Upload, X,
+} from "lucide-react";
 import { imageToDataUrl } from "./api.js";
 
+export type IconName =
+  | "ask" | "documents" | "collections" | "audit" | "billing" | "account"
+  | "search" | "close" | "chevron" | "file" | "more" | "info" | "plus"
+  | "upload" | "reindex" | "edit" | "archive" | "restore" | "export" | "logout";
 
-const ICON_PATHS: Record<string, string[]> = {
-  ask: ["M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"],
-  documents: ["M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z", "M14 2v6h6", "M9 13h6", "M9 17h6"],
-  collections: ["M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"],
-  audit: ["M8 6h13", "M8 12h13", "M8 18h13", "M3.5 6h.01", "M3.5 12h.01", "M3.5 18h.01"],
-  account: ["M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2", "M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"],
-  info: ["M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z", "M12 16v-4", "M12 8h.01"],
-  close: ["M18 6 6 18", "M6 6l12 12"],
-  chevron: ["m6 9 6 6 6-6"],
-  file: ["M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z", "M14 2v6h6"],
-  more: ["M12 12h.01", "M19 12h.01", "M5 12h.01"],
-  search: ["M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16z", "m21 21-4.35-4.35"],
+const ICON_MAP: Record<IconName, typeof FileText> = {
+  ask: MessageCircleQuestion, documents: FileText, collections: FolderOpen,
+  audit: ClipboardList, billing: CreditCard, account: CircleUser,
+  search: Search, close: X, chevron: ChevronDown, file: FileText,
+  more: MoreHorizontal, info: InfoIcon, plus: Plus, upload: Upload,
+  reindex: RefreshCw, edit: Pencil, archive: Archive, restore: ArchiveRestore,
+  export: Download, logout: LogOut,
 };
-export function Icon({ name }: { name: string }) {
-  return (
-    <svg className="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-      strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      {(ICON_PATHS[name] ?? []).map((d) => <path key={d} d={d} />)}
-    </svg>
-  );
+
+export function Icon({ name, className = "icon" }: { name: IconName; className?: string }) {
+  const Cmp = ICON_MAP[name] ?? FileText;
+  return <Cmp className={className} strokeWidth={1.5} aria-hidden="true" />;
 }
 
-/** Chevron de estado (fechado/aberto) com morph de mola; respeita reduced-motion do sistema. */
-export function StateChevron({
-  open,
-  size = 16,
-  className = "icon",
-}: {
-  open: boolean;
-  size?: number;
-  className?: string;
-}) {
+export function BrandMark({ size = 26 }: { size?: number }) {
   return (
-    <MorphIcon
-      className={className}
-      icon={open ? "M6 15l6-6 6 6" : "m6 9 6 6 6-6"}
-      size={size}
-      strokeWidth={1.5}
-      reducedMotion="user"
-      aria-hidden="true"
-    />
+    <span className="brand-mark" style={{ width: size, height: size }} aria-hidden="true">
+      <BookOpenCheck size={Math.round(size * 0.64)} strokeWidth={1.8} />
+    </span>
   );
 }
 
 export function Info({ text, label }: { text: string; label: string }) {
   const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const onDoc = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("mousedown", onDoc);
+    document.addEventListener("keydown", onKey);
+    return () => { document.removeEventListener("mousedown", onDoc); document.removeEventListener("keydown", onKey); };
+  }, [open]);
   return (
-    <span className="info-wrap">
+    <span className="info-wrap" ref={ref}>
       <button type="button" className="info-btn" aria-label={label} aria-expanded={open}
         onClick={() => setOpen((v) => !v)}><Icon name="info" /></button>
       {open && <span className="info-pop" role="note">{text}</span>}
@@ -58,8 +53,23 @@ export function Info({ text, label }: { text: string; label: string }) {
   );
 }
 
-export function Modal({ title, closeLabel = "Fechar", onClose, children }: {
-  title: string; closeLabel?: string; onClose: () => void; children: ReactNode;
+/** Tooltip próprio (hover e foco), sem title= nativo. */
+export function Tooltip({ label, side = "right", children }: {
+  label: string; side?: "right" | "top"; children: ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <span className={`tooltip-wrap side-${side}`}
+      onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)}
+      onFocusCapture={() => setOpen(true)} onBlurCapture={() => setOpen(false)}>
+      {children}
+      {open && <span className="tooltip-pop" role="tooltip">{label}</span>}
+    </span>
+  );
+}
+
+export function Modal({ title, closeLabel = "Fechar", onClose, children, wide = false }: {
+  title: string; closeLabel?: string; onClose: () => void; children: ReactNode; wide?: boolean;
 }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
@@ -68,11 +78,11 @@ export function Modal({ title, closeLabel = "Fechar", onClose, children }: {
   }, [onClose]);
   return (
     <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal" role="dialog" aria-modal="true" aria-label={title}
+      <div className={wide ? "modal modal-wide" : "modal"} role="dialog" aria-modal="true" aria-label={title}
         onClick={(e) => e.stopPropagation()}>
         <div className="modal-head">
           <h2>{title}</h2>
-          <button type="button" className="ghost-btn" onClick={onClose} aria-label={closeLabel}><Icon name="close" /></button>
+          <button type="button" className="ghost-btn icon-only" onClick={onClose} aria-label={closeLabel}><Icon name="close" /></button>
         </div>
         {children}
       </div>
@@ -97,7 +107,7 @@ export function Drawer({ title, subtitle, closeLabel = "Fechar", onClose, childr
             <h2>{title}</h2>
             {subtitle && <p className="note-meta">{subtitle}</p>}
           </div>
-          <button type="button" className="ghost-btn" onClick={onClose} aria-label={closeLabel}>
+          <button type="button" className="ghost-btn icon-only" onClick={onClose} aria-label={closeLabel}>
             <Icon name="close" />
           </button>
         </div>
@@ -112,17 +122,15 @@ export function ActionMenu({ label, items }: { label: string; items: MenuItem[] 
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
+    if (!open) return;
     const onDoc = (e: MouseEvent) => {
       if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
     };
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
     document.addEventListener("mousedown", onDoc);
     document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onDoc);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, []);
+    return () => { document.removeEventListener("mousedown", onDoc); document.removeEventListener("keydown", onKey); };
+  }, [open]);
   if (items.length === 0) return null;
   return (
     <div className="action-menu" ref={ref}>
@@ -157,7 +165,7 @@ export function Toast({ toast, closeLabel = "Fechar", onClose }: {
 }) {
   useEffect(() => {
     if (!toast) return;
-    const timer = window.setTimeout(onClose, 7000);
+    const timer = window.setTimeout(onClose, 8000);
     return () => window.clearTimeout(timer);
   }, [toast, onClose]);
   if (!toast) return null;
@@ -179,27 +187,31 @@ export function Toast({ toast, closeLabel = "Fechar", onClose }: {
 }
 
 export interface SelectOption { value: string; label: string }
-export function UiSelect({ value, options, onChange, label }: {
-  value: string; options: SelectOption[]; onChange: (v: string) => void; label: string;
+export function UiSelect({ value, options, onChange, label, ariaLabel }: {
+  value: string; options: SelectOption[]; onChange: (v: string) => void; label?: string; ariaLabel?: string;
 }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
+    if (!open) return;
     const onDoc = (e: MouseEvent) => {
       if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
     };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
     document.addEventListener("mousedown", onDoc);
-    return () => document.removeEventListener("mousedown", onDoc);
-  }, []);
+    document.addEventListener("keydown", onKey);
+    return () => { document.removeEventListener("mousedown", onDoc); document.removeEventListener("keydown", onKey); };
+  }, [open]);
   const current = options.find((o) => o.value === value);
+  const text = label ?? ariaLabel ?? "";
   return (
     <div className="ui-select" ref={ref}>
       <button type="button" className="ui-select-btn" aria-haspopup="listbox" aria-expanded={open}
-        aria-label={label} onClick={() => setOpen((v) => !v)}>
-        <span>{current?.label ?? value}</span><StateChevron open={open} />
+        aria-label={text} onClick={() => setOpen((v) => !v)}>
+        <span className="ui-select-value">{current?.label ?? value}</span><StateChevron open={open} />
       </button>
       {open && (
-        <ul className="ui-select-list" role="listbox" aria-label={label}>
+        <ul className="ui-select-list" role="listbox" aria-label={text}>
           {options.map((o) => (
             <li key={o.value}>
               <button type="button" role="option" aria-selected={o.value === value}
@@ -209,6 +221,126 @@ export function UiSelect({ value, options, onChange, label }: {
           ))}
         </ul>
       )}
+    </div>
+  );
+}
+
+/** Controle segmentado próprio (radio nativo nunca visível). */
+export function Segmented({ value, options, onChange, label }: {
+  value: string; options: SelectOption[]; onChange: (v: string) => void; label: string;
+}) {
+  return (
+    <div className="segmented" role="radiogroup" aria-label={label}>
+      {options.map((o) => (
+        <button key={o.value} type="button" role="radio" aria-checked={o.value === value}
+          className={o.value === value ? "segmented-item active" : "segmented-item"}
+          onClick={() => onChange(o.value)}>
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Combobox multi-seleção com chips removíveis (filtro próprio, sem select nativo). */
+export function ChipCombobox({ values, options, onChange, label, emptyLabel }: {
+  values: string[]; options: SelectOption[]; onChange: (v: string[]) => void;
+  label: string; emptyLabel: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const onDoc = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("mousedown", onDoc);
+    document.addEventListener("keydown", onKey);
+    return () => { document.removeEventListener("mousedown", onDoc); document.removeEventListener("keydown", onKey); };
+  }, [open]);
+  const selected = options.filter((o) => values.includes(o.value));
+  const toggle = (value: string) => {
+    onChange(values.includes(value) ? values.filter((v) => v !== value) : [...values, value]);
+  };
+  return (
+    <div className="chip-combobox" ref={ref}>
+      <div className={open ? "chip-box open" : "chip-box"} aria-haspopup="listbox" aria-expanded={open}>
+        {selected.length === 0 && (
+          <button type="button" className="chip-trigger" aria-label={label} onClick={() => setOpen((v) => !v)}>
+            <span className="muted">{emptyLabel}</span> <StateChevron open={open} />
+          </button>
+        )}
+        {selected.map((o) => (
+          <span key={o.value} className="chip-chip">
+            {o.label}
+            <button type="button" className="chip-x" aria-label={`${o.label}: ${label}`} onClick={() => toggle(o.value)}>
+              <Icon name="close" />
+            </button>
+          </span>
+        ))}
+        <button type="button" className={selected.length ? "chip-open" : "chip-open hidden"} aria-label={label}
+          onClick={() => setOpen((v) => !v)}>
+          <StateChevron open={open} />
+        </button>
+      </div>
+      {open && (
+        <ul className="ui-select-list" role="listbox" aria-label={label}>
+          {options.map((o) => (
+            <li key={o.value}>
+              <button type="button" role="option" aria-selected={values.includes(o.value)}
+                className={values.includes(o.value) ? "selected" : ""}
+                onClick={() => toggle(o.value)}>{o.label}</button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/** Chevron de estado: pacote lucide com rotação de transform, reduced-motion parado. */
+export function StateChevron({ open, size = 16, className = "icon" }: {
+  open: boolean; size?: number; className?: string;
+}) {
+  return (
+    <ChevronDown className={open ? `${className} chevron-open` : className}
+      size={size} strokeWidth={1.5} aria-hidden="true" />
+  );
+}
+
+/** Dropzone própria para documento: clique ou arrastar, arquivo oculto atrás. */
+export function FileField({ label, file, onChange, errorLabel }: {
+  label: string; file: File | null; onChange: (f: File | null) => void; errorLabel?: string;
+}) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [drag, setDrag] = useState(false);
+  return (
+    <div className="dropzone-wrap">
+      <button type="button"
+        className={drag ? "dropzone drag" : file ? "dropzone filled" : "dropzone"}
+        onClick={() => inputRef.current?.click()}
+        onDragOver={(e) => { e.preventDefault(); setDrag(true); }}
+        onDragLeave={() => setDrag(false)}
+        onDrop={(e) => {
+          e.preventDefault(); setDrag(false);
+          const dropped = e.dataTransfer.files?.[0];
+          if (dropped) onChange(dropped);
+        }}>
+        <Icon name="upload" />
+        <span className="dropzone-text">
+          {file ? file.name : label}
+          {file && <span className="muted block">{Math.max(1, Math.round(file.size / 1024))} KB</span>}
+        </span>
+      </button>
+      {file && (
+        <button type="button" className="ghost-btn" onClick={() => onChange(null)}>
+          <Icon name="close" /> {errorLabel ?? label}
+        </button>
+      )}
+      <input ref={inputRef} type="file" accept=".pdf,.docx,.txt,.md,.markdown" hidden
+        aria-label={label}
+        onChange={(e) => { onChange(e.target.files?.[0] ?? null); e.target.value = ""; }} />
     </div>
   );
 }
@@ -241,23 +373,6 @@ export function PhotoField({
           if (file) void imageToDataUrl(file).then(onChange);
           e.target.value = "";
         }} />
-    </div>
-  );
-}
-
-export function FileField({ label, file, onChange }: {
-  label: string; file: File | null; onChange: (f: File | null) => void;
-}) {
-  const inputRef = useRef<HTMLInputElement>(null);
-  return (
-    <div className="photo-field">
-      <button type="button" className="file-btn" onClick={() => inputRef.current?.click()}>
-        <Icon name="file" /> {file ? file.name : label}
-      </button>
-      {file && <span className="muted">{Math.max(1, Math.round(file.size / 1024))} KB</span>}
-      <input ref={inputRef} type="file" accept=".pdf,.docx,.txt,.md,.markdown" hidden
-        aria-label={label}
-        onChange={(e) => { onChange(e.target.files?.[0] ?? null); e.target.value = ""; }} />
     </div>
   );
 }

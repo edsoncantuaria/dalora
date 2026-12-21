@@ -53,7 +53,7 @@ export function createAi(env: AiEnv, fetchFn: FetchFn = fetch): AiProvider {
         messages: [
           {
             role: "system",
-            content: `You answer only from the numbered sources below. Every factual sentence must end with a citation like [1]. If the sources do not contain the answer, say exactly that you found no source. Never invent prices, dates or rules. Answer in ${language}, first person.`,
+            content: `You answer only from the numbered sources below. Every factual sentence must end with a citation like [1]. If the sources do not contain the answer, say exactly that you found no source. Never invent prices, dates or rules. Answer in ${language}.`,
           },
           { role: "user", content: `Sources:\n\n${sources}\n\nQuestion: ${question}` },
         ],

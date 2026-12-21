@@ -27,6 +27,20 @@ export function registerBilling(app: Hono, deps: BillingDeps, helpers: Helpers):
     audit(s.company.id, s.user.id, "billing.checkout", `${body.plan} via ${body.provider}`);
     return c.json({ subscription }, 201);
   });
+  app.post("/api/billing/:id/cancel", (c) => {
+    const s = session(c); requireRole(s, "admin");
+    const row = db.get<{ id: string; status: string; amountCents: number; paidCents: number }>(
+      `SELECT id, status, amount_cents AS amountCents, paid_cents AS paidCents FROM subscriptions
+       WHERE id = ? AND company_id = ?`, c.req.param("id"), s.company.id);
+    if (!row) throw new HttpError(404, "Cobrança não encontrada.");
+    if (row.status === "paid") {
+      throw new HttpError(400, "Cobrança paga não se cancela: o valor pago segue registrado no recibo.");
+    }
+    if (row.status === "canceled") throw new HttpError(400, "Esta cobrança já está cancelada.");
+    db.run("UPDATE subscriptions SET status = 'canceled' WHERE id = ?", row.id);
+    audit(s.company.id, s.user.id, "billing.canceled", `${row.id} · pago R$ ${(row.paidCents / 100).toFixed(2)} preservado`);
+    return c.json({ ok: true });
+  });
   app.get("/api/billing", (c) => {
     const s = session(c);
     return c.json({
