@@ -336,4 +336,157 @@ describe("cobrança", () => {
     });
     expect(res.status).toBe(503);
   });
+  it("cancela cobrança pendente preservando o registro; paga não se cancela", async () => {
+    process.env.PIX_WEBHOOK_SECRET = "segredo-teste";
+    const { app } = makeApp();
+    const { cookie } = await register(app);
+    const checkout = await app.request("/api/billing/checkout", {
+      method: "POST", headers: auth(cookie),
+      body: JSON.stringify({ plan: "starter", provider: "pix", amountCents: 4900, installments: 1 }),
+    });
+    const sub = (await checkout.json()) as { subscription: { id: string } };
+    const cancel = await app.request(`/api/billing/${sub.subscription.id}/cancel`, {
+      method: "POST", headers: auth(cookie), body: "{}",
+    });
+    expect(cancel.status).toBe(200);
+    const again = await app.request(`/api/billing/${sub.subscription.id}/cancel`, {
+      method: "POST", headers: auth(cookie), body: "{}",
+    });
+    expect(again.status).toBe(400);
+    const list = await app.request("/api/billing", { headers: auth(cookie) });
+    const rows = (await list.json()) as { subscriptions: { status: string; paidCents: number }[] };
+    expect(rows.subscriptions[0]?.status).toBe("canceled");
+    expect(rows.subscriptions[0]?.paidCents).toBe(0);
+    // paga por webhook: cancelamento é recusado e o pago permanece
+    const checkout2 = await app.request("/api/billing/checkout", {
+      method: "POST", headers: auth(cookie),
+      body: JSON.stringify({ plan: "pro", provider: "pix", amountCents: 7450, installments: 3 }),
+    });
+    const sub2 = (await checkout2.json()) as { subscription: { id: string } };
+    const payload = JSON.stringify({ id: "evt-cancel", subscriptionId: sub2.subscription.id, status: "paid" });
+    const signature = createHmac("sha256", "segredo-teste").update(payload).digest("hex");
+    await app.request("/api/webhooks/pix", { method: "POST", headers: { "x-pix-signature": signature }, body: payload });
+    const cancelPaid = await app.request(`/api/billing/${sub2.subscription.id}/cancel`, {
+      method: "POST", headers: auth(cookie), body: "{}",
+    });
+    expect(cancelPaid.status).toBe(400);
+    const paid = (await (await app.request("/api/billing", { headers: auth(cookie) })).json()) as { subscriptions: { status: string; paidCents: number }[] };
+    expect(paid.subscriptions.find((s) => s.status === "paid")?.paidCents).toBe(7450);
+    delete process.env.PIX_WEBHOOK_SECRET;
+  });
+});
+
+describe("ciclo de vida do documento e coleção", () => {
+  it("arquiva documento, some da busca e volta ao restaurar", async () => {
+    const { app } = makeApp();
+    const { cookie } = await register(app);
+    const up = await uploadManual(app, cookie);
+    const doc = (await up.json()) as { document: { id: string } };
+    const ask1 = await app.request("/api/ask", {
+      method: "POST", headers: auth(cookie),
+      body: JSON.stringify({ question: "Qual é o prazo de reembolso?" }),
+    });
+    expect(((await ask1.json()) as { status: string }).status).toBe("lexical");
+    const archived = await app.request(`/api/documents/${doc.document.id}/archive`, {
+      method: "POST", headers: auth(cookie), body: "{}",
+    });
+    expect(archived.status).toBe(200);
+    const ask2 = await app.request("/api/ask", {
+      method: "POST", headers: auth(cookie),
+      body: JSON.stringify({ question: "Qual é o prazo de reembolso?" }),
+    });
+    expect(((await ask2.json()) as { status: string }).status).toBe("refused");
+    const list = await app.request("/api/documents", { headers: auth(cookie) });
+    const rows = (await list.json()) as { documents: { status: string }[] };
+    expect(rows.documents[0]?.status).toBe("archived");
+    await app.request(`/api/documents/${doc.document.id}/restore`, { method: "POST", headers: auth(cookie), body: "{}" });
+    const ask3 = await app.request("/api/ask", {
+      method: "POST", headers: auth(cookie),
+      body: JSON.stringify({ question: "Qual é o prazo de reembolso?" }),
+    });
+    expect(((await ask3.json()) as { status: string }).status).toBe("lexical");
+  });
+  it("edição troca o conteúdo, reindexa e a resposta segue o texto novo", async () => {
+    const { app } = makeApp();
+    const { cookie } = await register(app);
+    const up = await uploadManual(app, cookie);
+    const doc = (await up.json()) as { document: { id: string } };
+    const novo = "# Política de reembolso\n\n## Prazos\nO reembolso vale 45 dias corridos após a compra aprovada.";
+    const edit = await app.request(`/api/documents/${doc.document.id}`, {
+      method: "PUT", headers: auth(cookie),
+      body: JSON.stringify({
+        filename: "manual-v2.md",
+        contentBase64: Buffer.from(novo).toString("base64"),
+      }),
+    });
+    expect(edit.status).toBe(200);
+    const velho = await app.request("/api/ask", {
+      method: "POST", headers: auth(cookie),
+      body: JSON.stringify({ question: "Qual é o prazo de reembolso?" }),
+    });
+    const velhoBody = (await velho.json()) as { status: string; citations: { excerpt: string }[] };
+    expect(velhoBody.citations.every((c) => !c.excerpt.includes("30 dias corridos"))).toBe(true);
+    expect(velhoBody.citations[0]?.excerpt).toContain("45 dias corridos");
+    const noFile = await app.request(`/api/documents/${doc.document.id}`, {
+      method: "PUT", headers: auth(cookie), body: JSON.stringify({ filename: "x.md" }),
+    });
+    expect(noFile.status).toBe(400);
+  });
+  it("coleção edita nome, descrição e papel mínimo", async () => {
+    const { app } = makeApp();
+    const { cookie } = await register(app);
+    const colRes = await app.request("/api/collections", {
+      method: "POST", headers: auth(cookie),
+      body: JSON.stringify({ name: "Jurídico", description: "", minRole: "viewer" }),
+    });
+    const col = (await colRes.json()) as { collection: { id: string } };
+    const edit = await app.request(`/api/collections/${col.collection.id}`, {
+      method: "PUT", headers: auth(cookie),
+      body: JSON.stringify({ name: "Contratos", description: "Contratos assinados", minRole: "editor" }),
+    });
+    expect(edit.status).toBe(200);
+    const list = await app.request("/api/collections", { headers: auth(cookie) });
+    const rows = (await list.json()) as { collections: { name: string; minRole: string }[] };
+    expect(rows.collections[0]?.name).toBe("Contratos");
+    expect(rows.collections[0]?.minRole).toBe("editor");
+  });
+  it("exporta perguntas, documentos e auditoria em csv e json", async () => {
+    const { app } = makeApp();
+    const first = await register(app);
+    const companyId = ((await first.res.json()) as { company: { id: string } }).company.id;
+    const { cookie } = first;
+    await uploadManual(app, cookie);
+    await app.request("/api/ask", {
+      method: "POST", headers: auth(cookie),
+      body: JSON.stringify({ question: "Qual é o prazo de reembolso?" }),
+    });
+    const csv = await app.request("/api/export/questions", { headers: auth(cookie) });
+    expect(csv.status).toBe(200);
+    expect(await csv.text()).toContain("question");
+    const json = await app.request("/api/export/documents?format=json", { headers: auth(cookie) });
+    const jsonBody = (await json.json()) as { documents: { title: string }[] };
+    expect(jsonBody.documents[0]?.title).toBe("Manual do cliente");
+    const auditCsv = await app.request("/api/export/audit", { headers: auth(cookie) });
+    expect(auditCsv.status).toBe(200);
+    expect(await auditCsv.text()).toContain("document.uploaded");
+    // papel menor: auditoria não exporta — a segunda conta entra na empresa por troca de contexto
+    await register(app, "outro@empresa.com.br");
+    await app.request("/api/members", {
+      method: "POST", headers: auth(cookie),
+      body: JSON.stringify({ email: "outro@empresa.com.br", role: "viewer" }),
+    });
+    const login = await app.request("/api/auth/login", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: "outro@empresa.com.br", password: "senha-forte-1" }),
+    });
+    const viewerCookie = login.headers.get("set-cookie")?.split(";")[0] ?? "";
+    const switched = await app.request("/api/auth/company", {
+      method: "POST", headers: { "Content-Type": "application/json", cookie: viewerCookie },
+      body: JSON.stringify({ companyId }),
+    });
+    expect(switched.status).toBe(200);
+    const switchedCookie = switched.headers.get("set-cookie")?.split(";")[0] ?? viewerCookie;
+    const denied = await app.request("/api/export/audit", { headers: { cookie: switchedCookie } });
+    expect(denied.status).toBe(403);
+  });
 });
