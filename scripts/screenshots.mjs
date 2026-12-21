@@ -24,7 +24,7 @@ try {
   const browser = await chromium.launch();
   const [name, value] = seeded.cookie.split("=");
 
-  async function shot(page, path: string) {
+  async function shot(page, path) {
     await page.waitForTimeout(450);
     await page.screenshot({ path });
   }

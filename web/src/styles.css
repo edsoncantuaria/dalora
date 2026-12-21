@@ -656,6 +656,11 @@ a:hover { text-decoration: underline; }
   .sources-toggle { display: inline-flex; }
   .toast { bottom: 72px; right: 12px; left: 12px; max-width: none; }
 }
+@media (max-width: 640px) {
+  .badge-mode { display: none; }
+  .app-head { padding: 10px 14px; }
+  .app-head-title { max-width: 46vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
 @media (max-width: 860px) {
   .landing-main { padding: 36px 16px 40px; gap: 36px; }
   .proof { grid-template-columns: minmax(0, 1fr); }

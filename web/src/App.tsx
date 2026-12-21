@@ -128,7 +128,7 @@ export default function App() {
     ...(canAdmin ? [{ key: "billing" as Tab, label: t.billing, icon: "billing" as IconName }] : []),
     { key: "account", label: t.account, icon: "account" },
   ];
-  const mobileItems = navItems.filter((n) => n.key !== "account").slice(0, 4);
+  const mobileItems = navItems.filter((n) => n.key !== "account");
 
   return (
     <div className={`app-shell ${railCollapsed ? "rail-collapsed" : ""}`}>
