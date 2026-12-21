@@ -1,11 +1,12 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  api, fileToBase64, money, sanitizeUiError, type AuditRow, type Citation, type Collection, type Company,
-  type DocRow, type Member, type QuestionRow, type Subscription, type User,
+  api, fileToBase64, sanitizeUiError, type AuditRow, type Citation, type Collection, type Company,
+  type DocRow, type Member, type QuestionRow, type User,
 } from "./api.js";
-import type { Locale, Strings } from "./i18n.js";
+import type { Strings } from "./i18n.js";
 import {
-  ActionMenu, Avatar, Drawer, FileField, Icon, Info, Modal, PhotoField, UiSelect, type ToastData,
+  ActionMenu, Avatar, ChipCombobox, Drawer, FileField, Icon, Info, Modal, PhotoField,
+  Segmented, UiSelect, type ToastData,
 } from "./components.js";
 
 const ROLE_KEYS = ["viewer", "editor", "admin", "owner"] as const;
@@ -18,14 +19,18 @@ export function DocumentsPanel({
 }) {
   const [docs, setDocs] = useState<DocRow[]>([]);
   const [query, setQuery] = useState("");
-  const [filterCollection, setFilterCollection] = useState("");
+  const [colFilter, setColFilter] = useState<string[]>([]);
+  const [statusFilter, setStatusFilter] = useState("all");
   const [uploadOpen, setUploadOpen] = useState(false);
+  const [editDoc, setEditDoc] = useState<DocRow | null>(null);
+  const [editFile, setEditFile] = useState<File | null>(null);
   const [title, setTitle] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [collectionId, setCollectionId] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [confirmId, setConfirmId] = useState<string | null>(null);
+  const [confirmId, setConfirmId] = useState<DocRow | null>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
 
   const load = useCallback(async () => {
     const data = await api<{ documents: DocRow[] }>("/api/documents");
@@ -33,14 +38,28 @@ export function DocumentsPanel({
   }, []);
   useEffect(() => { void load().catch(() => undefined); }, [load, refreshKey]);
 
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "/" && !["TEXTAREA", "INPUT"].includes((e.target as HTMLElement).tagName)) {
+        e.preventDefault(); searchRef.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  const collectionNames = useMemo(() =>
+    new Map(collections.map((c) => [c.id, c.name])), [collections]);
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return docs.filter((d) => {
-      if (filterCollection && d.collectionId !== filterCollection) return false;
+      if (statusFilter !== "all" && d.status !== statusFilter) return false;
+      if (colFilter.length > 0 && (!d.collectionId || !colFilter.includes(d.collectionId))) return false;
       if (!q) return true;
       return d.title.toLowerCase().includes(q) || d.filename.toLowerCase().includes(q);
     });
-  }, [docs, query, filterCollection]);
+  }, [docs, query, colFilter, statusFilter]);
 
   async function upload() {
     if (!file) return;
@@ -63,16 +82,33 @@ export function DocumentsPanel({
         onAction: onGoAsk,
       });
     } catch (err) {
-      setError(err instanceof Error ? sanitizeUiError(err.message) : "Algo falhou.");
+      setError(err instanceof Error ? sanitizeUiError(err.message) : t.somethingFailed);
     } finally { setBusy(false); }
   }
-  async function act(path: string, method: string, toastMessage: string) {
+  async function act(path: string, method: string, toastMessage: string, undo?: { label: string; action: () => Promise<void> }) {
     setError("");
     try {
       await api(path, { method });
       await load(); onChanged();
-      onToast({ message: toastMessage, tone: "ok" });
-    } catch (err) { setError(err instanceof Error ? sanitizeUiError(err.message) : "Algo falhou."); }
+      onToast({ message: toastMessage, tone: "ok", actionLabel: undo?.label, onAction: () => { void undo?.action(); } });
+    } catch (err) { setError(err instanceof Error ? sanitizeUiError(err.message) : t.somethingFailed); }
+  }
+  async function saveEdit() {
+    if (!editDoc) return;
+    setError(""); setBusy(true);
+    try {
+      const body: Record<string, string> = { title: editDoc.title };
+      if (editFile) {
+        body.filename = editFile.name;
+        body.contentBase64 = await fileToBase64(editFile);
+      }
+      await api(`/api/documents/${editDoc.id}`, { method: "PUT", body: JSON.stringify(body) });
+      setEditDoc(null); setEditFile(null);
+      await load(); onChanged();
+      onToast({ message: t.docEdited, tone: "ok", actionLabel: t.askNow, onAction: onGoAsk });
+    } catch (err) {
+      setError(err instanceof Error ? sanitizeUiError(err.message) : t.somethingFailed);
+    } finally { setBusy(false); }
   }
 
   return (
@@ -81,11 +117,11 @@ export function DocumentsPanel({
         <h1>{t.documents}</h1>
         {canEdit && docs.length > 0 && (
           <button type="button" className="primary-btn" onClick={() => { setError(""); setUploadOpen(true); }}>
-            {t.uploadCta}
+            <Icon name="plus" /> {t.uploadCta}
           </button>
         )}
       </div>
-      {error && !uploadOpen && <p className="alert alert-error" role="alert">✕ {error}</p>}
+      {error && !uploadOpen && !editDoc && !confirmId && <p className="alert alert-error" role="alert">{error}</p>}
       {docs.length === 0 ? (
         <div className="empty-state">
           <p>{t.emptyDocs}</p>
@@ -101,36 +137,42 @@ export function DocumentsPanel({
             <div className="search-wrap">
               <Icon name="search" />
               <input className="search-input" type="search" value={query} aria-label={t.searchDocs}
-                placeholder={t.searchDocs} onChange={(e) => setQuery(e.target.value)} />
+                placeholder={t.searchDocs} ref={searchRef} onChange={(e) => setQuery(e.target.value)} />
             </div>
             {collections.length > 0 && (
-              <div className="chip-row" role="group" aria-label={t.collections}>
-                <button type="button" className={filterCollection === "" ? "chip active" : "chip"}
-                  onClick={() => setFilterCollection("")}>{t.allCollections}</button>
-                {collections.map((c) => (
-                  <button key={c.id} type="button"
-                    className={filterCollection === c.id ? "chip active" : "chip"}
-                    onClick={() => setFilterCollection(c.id)}>
-                    {c.name} <span className="num">({c.documents})</span>
-                  </button>
-                ))}
-              </div>
+              <ChipCombobox label={t.filterCollection} emptyLabel={t.filterCollectionEmpty}
+                values={colFilter} onChange={setColFilter}
+                options={collections.map((c) => ({ value: c.id, label: c.name }))} />
             )}
+            <Segmented label={t.docStatus} value={statusFilter} onChange={setStatusFilter}
+              options={[
+                { value: "all", label: t.statusAll },
+                { value: "indexed", label: t.statusIndexed },
+                { value: "archived", label: t.statusArchived },
+              ]} />
           </div>
           <table className="data-table">
-            <thead><tr><th>{t.docTitle}</th><th>{t.pages}</th><th>{t.chunks}</th><th>{t.status}</th><th /></tr></thead>
+            <thead><tr>
+              <th>{t.docTitle}</th><th>{t.collectionCol}</th><th>{t.pages}</th>
+              <th>{t.chunks}</th><th>{t.docStatus}</th><th />
+            </tr></thead>
             <tbody>
               {filtered.map((d) => (
-                <tr key={d.id}>
+                <tr key={d.id} className={d.status === "archived" ? "archived-row" : ""}>
                   <td><strong>{d.title}</strong><span className="muted block">{d.filename}</span></td>
+                  <td>{d.collectionId ? collectionNames.get(d.collectionId) ?? "—" : "—"}</td>
                   <td className="num">{d.pages}</td>
                   <td className="num">{d.chunks}</td>
-                  <td>{d.status === "indexed" ? "✓" : d.status}</td>
+                  <td><span className={d.status === "indexed" ? "badge badge-answered" : "badge"}>{d.status === "indexed" ? t.statusIndexed : t.statusArchived}</span></td>
                   <td className="row-actions">
                     {canEdit && (
                       <ActionMenu label={`${t.moreActions}: ${d.title}`} items={[
+                        { label: t.editDoc, onClick: () => { setError(""); setEditFile(null); setEditDoc({ ...d, title: d.title }); } },
                         { label: t.reindex, onClick: () => void act(`/api/documents/${d.id}/reindex`, "POST", t.docReindexed) },
-                        { label: t.remove, danger: true, onClick: () => setConfirmId(d.id) },
+                        d.status === "indexed"
+                          ? { label: t.archive, onClick: () => void act(`/api/documents/${d.id}/archive`, "POST", t.docArchived, { label: t.undo, action: () => api(`/api/documents/${d.id}/restore`, { method: "POST", body: "{}" }) }) }
+                          : { label: t.restore, onClick: () => void act(`/api/documents/${d.id}/restore`, "POST", t.docRestored) },
+                        { label: t.remove, danger: true, onClick: () => setConfirmId(d) },
                       ]} />
                     )}
                   </td>
@@ -141,11 +183,10 @@ export function DocumentsPanel({
         </>
       )}
       {uploadOpen && (
-        <Modal title={t.uploadTitle} closeLabel={t.close} onClose={() => setUploadOpen(false)}>
-          {error && <p className="alert alert-error" role="alert">✕ {error}</p>}
+        <Modal title={t.uploadTitle} closeLabel={t.close} onClose={() => setUploadOpen(false)} wide>
+          {error && <p className="alert alert-error" role="alert">{error}</p>}
           <label className="field-label" htmlFor="doc-title">{t.docTitle}</label>
-          <input id="doc-title" className="text-input" value={title}
-            onChange={(e) => setTitle(e.target.value)} />
+          <input id="doc-title" className="text-input" value={title} onChange={(e) => setTitle(e.target.value)} />
           <FileField label={t.chooseFile} file={file} onChange={setFile} />
           {collections.length > 0 && (
             <>
@@ -164,14 +205,30 @@ export function DocumentsPanel({
           </div>
         </Modal>
       )}
+      {editDoc && (
+        <Modal title={t.editTitle} closeLabel={t.close} onClose={() => setEditDoc(null)} wide>
+          {error && <p className="alert alert-error" role="alert">{error}</p>}
+          <label className="field-label" htmlFor="edit-title">{t.docTitle}</label>
+          <input id="edit-title" className="text-input" value={editDoc.title}
+            onChange={(e) => setEditDoc({ ...editDoc, title: e.target.value })} />
+          <span className="field-label">{t.replaceFile}</span>
+          <FileField label={t.chooseFile} file={editFile} onChange={setEditFile} />
+          <div className="modal-actions">
+            <button type="button" className="primary-btn" disabled={busy || editDoc.title.trim().length < 2}
+              onClick={() => void saveEdit()}>{t.save}</button>
+            <button type="button" className="secondary-btn" onClick={() => setEditDoc(null)}>{t.cancel}</button>
+          </div>
+        </Modal>
+      )}
       {confirmId && (
         <Modal title={t.confirmRemove} closeLabel={t.close} onClose={() => setConfirmId(null)}>
+          <p>{t.confirmRemoveBody}</p>
           <div className="modal-actions">
             <button type="button" className="primary-btn danger-btn"
               onClick={() => {
-                const id = confirmId;
+                const doc = confirmId;
                 setConfirmId(null);
-                void act(`/api/documents/${id}`, "DELETE", t.docRemoved);
+                void act(`/api/documents/${doc.id}`, "DELETE", t.docRemoved);
               }}>
               {t.remove}
             </button>
@@ -190,6 +247,7 @@ export function CollectionsPanel({
   onChanged: () => void; onToast: (toast: Omit<ToastData, "id">) => void;
 }) {
   const [colOpen, setColOpen] = useState(false);
+  const [editCol, setEditCol] = useState<Collection | null>(null);
   const [memberOpen, setMemberOpen] = useState(false);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
@@ -214,7 +272,20 @@ export function CollectionsPanel({
       setName(""); setDescription(""); setMinRole("viewer"); setColOpen(false);
       onChanged();
       onToast({ message: t.collectionCreated, tone: "ok" });
-    } catch (err) { setError(err instanceof Error ? sanitizeUiError(err.message) : "Algo falhou."); }
+    } catch (err) { setError(err instanceof Error ? sanitizeUiError(err.message) : t.somethingFailed); }
+  }
+  async function saveEdit() {
+    if (!editCol) return;
+    setError("");
+    try {
+      await api(`/api/collections/${editCol.id}`, {
+        method: "PUT",
+        body: JSON.stringify({ name: editCol.name, description: editCol.description, minRole: editCol.minRole }),
+      });
+      setEditCol(null);
+      onChanged();
+      onToast({ message: t.collectionEdited, tone: "ok" });
+    } catch (err) { setError(err instanceof Error ? sanitizeUiError(err.message) : t.somethingFailed); }
   }
   async function addMember() {
     setError("");
@@ -223,7 +294,7 @@ export function CollectionsPanel({
       setMemberEmail(""); setMemberRole("viewer"); setMemberOpen(false);
       await loadMembers();
       onToast({ message: t.memberAdded, tone: "ok" });
-    } catch (err) { setError(err instanceof Error ? sanitizeUiError(err.message) : "Algo falhou."); }
+    } catch (err) { setError(err instanceof Error ? sanitizeUiError(err.message) : t.somethingFailed); }
   }
   const roleOptions = ROLE_KEYS.map((r) => ({ value: r, label: t[r] }));
 
@@ -231,13 +302,13 @@ export function CollectionsPanel({
     <section>
       <div className="page-head">
         <h1>{t.collections} <Info text={t.infoCollections} label={t.collections} /></h1>
-        {canEdit && collections.length > 0 && (
-          <button type="button" className="primary-btn" onClick={() => { setError(""); setColOpen(true); }}>
-            {t.newCollection}
+        {canEdit && (
+          <button type="button" className="primary-btn" onClick={() => { setError(""); setName(""); setDescription(""); setMinRole("viewer"); setColOpen(true); }}>
+            <Icon name="plus" /> {t.newCollection}
           </button>
         )}
       </div>
-      {error && !colOpen && !memberOpen && <p className="alert alert-error" role="alert">✕ {error}</p>}
+      {error && !colOpen && !memberOpen && !editCol && <p className="alert alert-error" role="alert">{error}</p>}
       {collections.length === 0 ? (
         <div className="empty-state">
           <p>{t.emptyCollections}</p>
@@ -249,7 +320,7 @@ export function CollectionsPanel({
         </div>
       ) : (
         <table className="data-table">
-          <thead><tr><th>{t.collectionName}</th><th>{t.minRole}</th><th>{t.docsCount}</th><th /></tr></thead>
+          <thead><tr><th>{t.collectionName}</th><th>{t.minRole}</th><th>{t.documents}</th><th /></tr></thead>
           <tbody>
             {collections.map((c) => (
               <tr key={c.id}>
@@ -260,10 +331,14 @@ export function CollectionsPanel({
                   {canAdmin && (
                     <ActionMenu label={`${t.moreActions}: ${c.name}`} items={[
                       {
+                        label: t.editDoc,
+                        onClick: () => { setError(""); setEditCol(c); },
+                      },
+                      {
                         label: t.remove, danger: true,
                         onClick: () => void api(`/api/collections/${c.id}`, { method: "DELETE" })
                           .then(() => { onChanged(); onToast({ message: t.collectionRemoved, tone: "ok" }); })
-                          .catch((err) => setError(err instanceof Error ? sanitizeUiError(err.message) : "Algo falhou.")),
+                          .catch((err) => setError(err instanceof Error ? sanitizeUiError(err.message) : t.somethingFailed)),
                       },
                     ]} />
                   )}
@@ -278,7 +353,7 @@ export function CollectionsPanel({
           <h2>{t.members}</h2>
           {canAdmin && (
             <button type="button" className="secondary-btn" onClick={() => { setError(""); setMemberOpen(true); }}>
-              {t.addMember}
+              <Icon name="plus" /> {t.addMember}
             </button>
           )}
         </div>
@@ -294,7 +369,7 @@ export function CollectionsPanel({
                     label: t.remove, danger: true,
                     onClick: () => void api(`/api/members/${m.id}`, { method: "DELETE" })
                       .then(() => { void loadMembers(); onToast({ message: t.memberRemoved, tone: "ok" }); })
-                      .catch((err) => setError(err instanceof Error ? sanitizeUiError(err.message) : "Algo falhou.")),
+                      .catch((err) => setError(err instanceof Error ? sanitizeUiError(err.message) : t.somethingFailed)),
                   },
                 ]} />
               )}
@@ -304,7 +379,7 @@ export function CollectionsPanel({
       </div>
       {colOpen && (
         <Modal title={t.newCollection} closeLabel={t.close} onClose={() => setColOpen(false)}>
-          {error && <p className="alert alert-error" role="alert">✕ {error}</p>}
+          {error && <p className="alert alert-error" role="alert">{error}</p>}
           <label className="field-label" htmlFor="col-name">{t.collectionName}</label>
           <input id="col-name" className="text-input" value={name} onChange={(e) => setName(e.target.value)} />
           <label className="field-label" htmlFor="col-desc">{t.description}</label>
@@ -318,9 +393,28 @@ export function CollectionsPanel({
           </div>
         </Modal>
       )}
+      {editCol && (
+        <Modal title={t.editCollection} closeLabel={t.close} onClose={() => setEditCol(null)}>
+          {error && <p className="alert alert-error" role="alert">{error}</p>}
+          <label className="field-label" htmlFor="edit-col-name">{t.collectionName}</label>
+          <input id="edit-col-name" className="text-input" value={editCol.name}
+            onChange={(e) => setEditCol({ ...editCol, name: e.target.value })} />
+          <label className="field-label" htmlFor="edit-col-desc">{t.description}</label>
+          <input id="edit-col-desc" className="text-input" value={editCol.description}
+            onChange={(e) => setEditCol({ ...editCol, description: e.target.value })} />
+          <span className="field-label">{t.minRole}</span>
+          <UiSelect label={t.minRole} value={editCol.minRole} options={roleOptions}
+            onChange={(v) => setEditCol({ ...editCol, minRole: v })} />
+          <div className="modal-actions">
+            <button type="button" className="primary-btn" disabled={editCol.name.trim().length < 2}
+              onClick={() => void saveEdit()}>{t.save}</button>
+            <button type="button" className="secondary-btn" onClick={() => setEditCol(null)}>{t.cancel}</button>
+          </div>
+        </Modal>
+      )}
       {memberOpen && (
         <Modal title={t.addMember} closeLabel={t.close} onClose={() => setMemberOpen(false)}>
-          {error && <p className="alert alert-error" role="alert">✕ {error}</p>}
+          {error && <p className="alert alert-error" role="alert">{error}</p>}
           <label className="field-label" htmlFor="member-email">{t.memberEmail}</label>
           <input id="member-email" className="text-input" type="email" value={memberEmail}
             onChange={(e) => setMemberEmail(e.target.value)} />
@@ -341,7 +435,7 @@ export function AuditPanel({ t, role, refreshKey }: { t: Strings; role: string; 
   const [questions, setQuestions] = useState<QuestionRow[]>([]);
   const [audit, setAudit] = useState<AuditRow[]>([]);
   const [query, setQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState<"all" | "answered" | "lexical" | "refused">("all");
+  const [statusFilter, setStatusFilter] = useState("all");
   const [selected, setSelected] = useState<QuestionRow | null>(null);
   const [auditOpen, setAuditOpen] = useState(false);
 
@@ -353,13 +447,6 @@ export function AuditPanel({ t, role, refreshKey }: { t: Strings; role: string; 
         .then((d) => setAudit(d.audit)).catch(() => undefined);
     }
   }, [role, refreshKey]);
-
-  const counts = useMemo(() => ({
-    all: questions.length,
-    answered: questions.filter((q) => q.status === "answered").length,
-    lexical: questions.filter((q) => q.status === "lexical").length,
-    refused: questions.filter((q) => q.status === "refused").length,
-  }), [questions]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -375,10 +462,33 @@ export function AuditPanel({ t, role, refreshKey }: { t: Strings; role: string; 
     try { return JSON.parse(selected.citations) as Citation[]; } catch { return []; }
   }, [selected]);
 
+  function download(kind: string, format: string) {
+    void fetch(`/api/export/${kind}?format=${format}`, { headers: {} })
+      .then(async (res) => {
+        if (!res.ok) throw new Error("export");
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `talpa-${kind}.${format}`;
+        a.click();
+        URL.revokeObjectURL(url);
+      })
+      .catch(() => undefined);
+  }
+
   return (
     <section>
       <div className="page-head">
         <h1>{t.auditTitle}</h1>
+        <div className="export-row">
+          <button type="button" className="secondary-btn" onClick={() => download("questions", "csv")}>{t.exportQuestions} · {t.exportCsv}</button>
+          <button type="button" className="secondary-btn" onClick={() => download("questions", "json")}>{t.exportQuestions} · {t.exportJson}</button>
+          <button type="button" className="secondary-btn" onClick={() => download("documents", "csv")}>{t.exportDocuments} · {t.exportCsv}</button>
+          {(role === "admin" || role === "owner") && (
+            <button type="button" className="secondary-btn" onClick={() => download("audit", "csv")}>{t.exportAudit} · {t.exportCsv}</button>
+          )}
+        </div>
       </div>
       <h2>{t.historyTitle}</h2>
       {questions.length > 0 && (
@@ -388,26 +498,20 @@ export function AuditPanel({ t, role, refreshKey }: { t: Strings; role: string; 
             <input className="search-input" type="search" value={query} aria-label={t.searchAudit}
               placeholder={t.searchAudit} onChange={(e) => setQuery(e.target.value)} />
           </div>
-          <div className="chip-row" role="group" aria-label={t.status}>
-            {([
-              ["all", t.allStatuses, counts.all],
-              ["answered", t.statusAnswered, counts.answered],
-              ["lexical", t.statusLexical, counts.lexical],
-              ["refused", t.statusRefused, counts.refused],
-            ] as const).map(([key, label, count]) => (
-              <button key={key} type="button" className={statusFilter === key ? "chip active" : "chip"}
-                onClick={() => setStatusFilter(key)}>
-                {label} <span className="num">({count})</span>
-              </button>
-            ))}
-          </div>
+          <Segmented label={t.status} value={statusFilter} onChange={setStatusFilter}
+            options={[
+              { value: "all", label: t.allStatuses },
+              { value: "answered", label: t.statusAnswered },
+              { value: "lexical", label: t.statusLexical },
+              { value: "refused", label: t.statusRefused },
+            ]} />
         </div>
       )}
       {filtered.length === 0 ? (
         <div className="empty-state"><p>{t.emptyQuestions}</p></div>
       ) : (
         <table className="data-table">
-          <thead><tr><th>{t.ask}</th><th>{t.status}</th><th>{t.useful}</th><th>{t.members}</th></tr></thead>
+          <thead><tr><th>{t.ask}</th><th>{t.status}</th><th>{t.usefulCol}</th><th>{t.members}</th></tr></thead>
           <tbody>
             {filtered.map((q) => (
               <tr key={q.id}>
@@ -416,7 +520,12 @@ export function AuditPanel({ t, role, refreshKey }: { t: Strings; role: string; 
                     {q.question}
                   </button>
                 </td>
-                <td>{q.status === "answered" ? `✓ ${t.answeredBadge}` : q.status === "lexical" ? `◐ ${t.lexicalBadge}` : `⊘ ${t.refusedBadge}`}</td>
+                <td>
+                  <span className={`badge badge-${q.status}`}>
+                    {q.status === "answered" ? t.answeredBadge
+                      : q.status === "lexical" ? t.lexicalBadge : t.refusalBadge}
+                  </span>
+                </td>
                 <td>{q.rating === 1 ? "✓" : q.rating === -1 ? "✕" : "—"}</td>
                 <td>{q.userName}</td>
               </tr>
@@ -450,21 +559,23 @@ export function AuditPanel({ t, role, refreshKey }: { t: Strings; role: string; 
           onClose={() => setSelected(null)}>
           <p><strong>{selected.question}</strong></p>
           <p className={`badge badge-${selected.status}`}>
-            {selected.status === "answered" ? `✓ ${t.answeredBadge}`
-              : selected.status === "lexical" ? `◐ ${t.lexicalBadge}` : `⊘ ${t.refusedBadge}`}
+            {selected.status === "answered" ? t.answeredBadge
+              : selected.status === "lexical" ? t.lexicalBadge : t.refusalBadge}
           </p>
-          {selected.answer && <p className="answer-text">{selected.answer}</p>}
+          {selected.answer && <p className="answer-text serif">{selected.answer}</p>}
           {parsedCitations.length > 0 && (
-            <ol className="footnote-list">
+            <ol className="sources-list">
               {parsedCitations.map((c) => (
-                <li key={c.chunkId} className="footnote-item">
-                  <div className="dark-note">
-                    <span className="note-n">[{c.n}]</span>
-                    <span className="note-doc">{c.documentTitle}</span>
-                    <span className="note-meta">
+                <li key={c.chunkId}>
+                  <div className="source-card static">
+                    <span className="source-head">
+                      <span className="note-n">[{c.n}]</span>
+                      <span className="note-doc">{c.documentTitle}</span>
+                    </span>
+                    <span className="note-meta mono">
                       {t.page} {c.page}{c.section ? ` · ${t.section}: ${c.section}` : ""}
                     </span>
-                    <span className="note-excerpt">{c.excerpt}</span>
+                    <blockquote className="excerpt-full serif">{c.excerpt}</blockquote>
                   </div>
                 </li>
               ))}
@@ -478,7 +589,7 @@ export function AuditPanel({ t, role, refreshKey }: { t: Strings; role: string; 
 }
 
 export function AccountPanel({ t, locale, user, company, role, onSaved, onToast }: {
-  t: Strings; locale: Locale; user: User; company: Company; role: string;
+  t: Strings; locale: string; user: User; company: Company; role: string;
   onSaved: (user: User, company: Company) => void;
   onToast: (toast: Omit<ToastData, "id">) => void;
 }) {
@@ -490,18 +601,7 @@ export function AccountPanel({ t, locale, user, company, role, onSaved, onToast 
   const [passOpen, setPassOpen] = useState(false);
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
-  const [plan, setPlan] = useState("pro");
-  const [provider, setProvider] = useState("pix");
-  const [amount, setAmount] = useState("149.00");
-  const [installments, setInstallments] = useState("1");
-  const [subs, setSubs] = useState<Subscription[]>([]);
   const [error, setError] = useState("");
-
-  const loadSubs = useCallback(async () => {
-    const data = await api<{ subscriptions: Subscription[] }>("/api/billing");
-    setSubs(data.subscriptions);
-  }, []);
-  useEffect(() => { void loadSubs().catch(() => undefined); }, [loadSubs]);
 
   async function save() {
     setError("");
@@ -518,7 +618,7 @@ export function AccountPanel({ t, locale, user, company, role, onSaved, onToast 
       }
       onSaved(p.user, nextCompany);
       onToast({ message: t.savedNotice, tone: "ok" });
-    } catch (err) { setError(err instanceof Error ? sanitizeUiError(err.message) : "Algo falhou."); }
+    } catch (err) { setError(err instanceof Error ? sanitizeUiError(err.message) : t.somethingFailed); }
   }
   async function changePassword() {
     setError("");
@@ -526,21 +626,7 @@ export function AccountPanel({ t, locale, user, company, role, onSaved, onToast 
       await api("/api/profile/password", { method: "POST", body: JSON.stringify({ current, next }) });
       setCurrent(""); setNext(""); setPassOpen(false);
       onToast({ message: t.passwordSaved, tone: "ok" });
-    } catch (err) { setError(err instanceof Error ? sanitizeUiError(err.message) : "Algo falhou."); }
-  }
-  async function pay() {
-    setError("");
-    try {
-      await api("/api/billing/checkout", {
-        method: "POST",
-        body: JSON.stringify({
-          plan, provider,
-          amountCents: Math.round(Number(amount.replace(",", ".")) * 100),
-          installments: Number(installments),
-        }),
-      });
-      await loadSubs();
-    } catch (err) { setError(err instanceof Error ? sanitizeUiError(err.message) : "Algo falhou."); }
+    } catch (err) { setError(err instanceof Error ? sanitizeUiError(err.message) : t.somethingFailed); }
   }
   return (
     <section>
@@ -548,7 +634,7 @@ export function AccountPanel({ t, locale, user, company, role, onSaved, onToast 
         <h1>{t.account}</h1>
         <button type="button" className="primary-btn" onClick={() => void save()}>{t.save}</button>
       </div>
-      {error && !passOpen && <p className="alert alert-error" role="alert">✕ {error}</p>}
+      {error && !passOpen && <p className="alert alert-error" role="alert">{error}</p>}
       <div className="sheet">
         <div className="section-head">
           <h2>{t.profile}</h2>
@@ -569,40 +655,9 @@ export function AccountPanel({ t, locale, user, company, role, onSaved, onToast 
         <PhotoField label={t.photo} value={photo} onChange={setPhoto}
           changeLabel={t.changePhoto} uploadLabel={t.uploadPhoto} removeLabel={t.remove} />
       </div>
-      <div className="sheet">
-        <h2>{t.billing} <Info text={t.infoBilling} label={t.billing} /></h2>
-        <p className="muted">{t.starter} · {money(4900, locale)}<br />{t.pro} · {money(14900, locale)}</p>
-        <span className="field-label">{t.plan}</span>
-        <UiSelect label={t.plan} value={plan} onChange={(v) => {
-          setPlan(v); setAmount(v === "pro" ? "149.00" : "49.00");
-        }} options={[{ value: "starter", label: "Starter" }, { value: "pro", label: "Pro" }]} />
-        <span className="field-label">{t.provider}</span>
-        <UiSelect label={t.provider} value={provider} onChange={setProvider}
-          options={[
-            { value: "pix", label: t.pix }, { value: "stripe", label: t.stripe },
-            { value: "mercadopago", label: t.mercadopago },
-          ]} />
-        <label className="field-label" htmlFor="amount">{t.amountNow}</label>
-        <input id="amount" className="text-input num" inputMode="decimal" value={amount}
-          onChange={(e) => setAmount(e.target.value)} />
-        <span className="field-label">{t.installments}</span>
-        <UiSelect label={t.installments} value={installments} onChange={setInstallments}
-          options={Array.from({ length: 12 }, (_, i) => ({ value: String(i + 1), label: `${i + 1}x` }))} />
-        <p className="muted">{t.partialHint}</p>
-        <button type="button" className="secondary-btn" onClick={() => void pay()}>{t.pay}</button>
-        <ul className="sub-list">
-          {subs.map((s) => (
-            <li key={s.id}>
-              <strong>{s.plan}</strong> · {s.provider} · {money(s.amountCents, locale)} · {s.installments}x · {s.status}
-              {s.checkoutUrl && <> · <a href={s.checkoutUrl}>{t.openCheckout}</a></>}
-              {s.pixCode && <span className="pix-code">{t.pixCopy}: <code>{s.pixCode}</code></span>}
-            </li>
-          ))}
-        </ul>
-      </div>
       {passOpen && (
         <Modal title={t.password} closeLabel={t.close} onClose={() => setPassOpen(false)}>
-          {error && <p className="alert alert-error" role="alert">✕ {error}</p>}
+          {error && <p className="alert alert-error" role="alert">{error}</p>}
           <label className="field-label" htmlFor="cur-pass">{t.currentPassword}</label>
           <input id="cur-pass" className="text-input" type="password" value={current}
             onChange={(e) => setCurrent(e.target.value)} />

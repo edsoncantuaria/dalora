@@ -12,15 +12,15 @@ Produtos personalizados não entram na política de reembolso, salvo defeito de 
 A garantia cobre defeitos de fabricação por 12 meses a partir da entrega do produto ao cliente final, sem custo de peças.
 
 ## Como aciono
-Eu abro um chamado no canal de suporte com a nota fiscal e fotos do defeito. O retorno acontece em até 2 dias úteis.`;
+O chamado abre no canal de suporte com a nota fiscal e fotos do defeito. O retorno acontece em até 2 dias úteis.`;
 
 const RH = `# Férias e folgas
 
-## Como peço férias
-Eu peço minhas férias com 30 dias de antecedência pelo sistema interno. O gestor aprova em até 5 dias úteis.
+## Como pedir férias
+O pedido de férias entra com 30 dias de antecedência pelo sistema interno. O gestor aprova em até 5 dias úteis.
 
 ## Banco de horas
-Horas extras viram banco de horas e eu compenso em até 90 dias, combinando antes com meu gestor.`;
+Horas extras viram banco de horas e a compensação acontece em até 90 dias, combinada antes com o gestor.`;
 
 export async function seedDemo(base) {
   const email = `ana-${Date.now()}@empresa-exemplo.com.br`;

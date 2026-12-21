@@ -1,13 +1,24 @@
+import "@fontsource/noto-sans/400.css";
+import "@fontsource/noto-sans/500.css";
+import "@fontsource/noto-sans/600.css";
+import "@fontsource/noto-serif/400.css";
+import "@fontsource/noto-serif/500.css";
+import "@fontsource/noto-serif/600.css";
+import "@fontsource/noto-sans-mono/400.css";
+import "@fontsource/noto-sans-mono/500.css";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api, money, sanitizeUiError, type Collection, type Company, type User } from "./api.js";
-import { STRINGS, type Locale } from "./i18n.js";
-import { Avatar, Icon, Modal, Toast, type ToastData } from "./components.js";
+import { api, sanitizeUiError, type Collection, type Company, type User } from "./api.js";
+import { STRINGS, type Locale, type Strings } from "./i18n.js";
+import { Avatar, BrandMark, Icon, Modal, Tooltip, Toast, type IconName, type ToastData } from "./components.js";
 import { LangSwitch } from "./lang-switch.js";
+import { Landing } from "./landing.js";
 import { AskPanel } from "./panels-ask.js";
 import { AccountPanel, AuditPanel, CollectionsPanel, DocumentsPanel } from "./panels.js";
+import { BillingPanel } from "./panels-billing.js";
 
-type Tab = "ask" | "documents" | "collections" | "audit" | "account";
-interface Me { user: User; company: Company; role: string; aiConfigured: boolean }
+type Tab = "ask" | "documents" | "collections" | "audit" | "billing" | "account";
+interface Membership { companyId: string; name: string; role: string }
+interface Me { user: User; company: Company; role: string; aiConfigured: boolean; memberships: Membership[] }
 interface Summary {
   documents: number; chunks: number; questions: number; refused: number; useful: number;
   plan: string; aiConfigured: boolean;
@@ -24,8 +35,8 @@ export default function App() {
   const [refreshKey, setRefreshKey] = useState(0);
   const [authMode, setAuthMode] = useState<"login" | "register" | "forgot" | "reset" | null>(null);
   const [toast, setToast] = useState<ToastData | null>(null);
-  const [highlightNote, setHighlightNote] = useState(false);
-  const [demoQ, setDemoQ] = useState<1 | 2>(1);
+  const [railCollapsed, setRailCollapsed] = useState(
+    () => localStorage.getItem("talpa-rail") === "1");
 
   const showToast = useCallback((next: Omit<ToastData, "id">) => {
     setToast({ ...next, id: Date.now() });
@@ -70,133 +81,145 @@ export default function App() {
     localStorage.removeItem("talpa-session");
     setMe(null);
   }
+  async function switchCompany(companyId: string) {
+    await api("/api/auth/company", { method: "POST", body: JSON.stringify({ companyId }) });
+    const data = await api<Me>("/api/me");
+    setMe(data);
+    await refresh();
+    setTab("ask");
+    showToast({ message: data.company.name, tone: "ok" });
+  }
   const bump = useCallback(() => {
     setRefreshKey((k) => k + 1);
     void refresh().catch(() => undefined);
   }, [refresh]);
 
   const langSelect = <LangSwitch locale={locale} label={t.language} onChange={setLocale} />;
-  const isDemo = new URLSearchParams(window.location.search).get("demo") === "1";
+
+  function toggleRail() {
+    setRailCollapsed((v) => {
+      localStorage.setItem("talpa-rail", v ? "0" : "1");
+      return !v;
+    });
+  }
 
   if (!me) {
     return (
-      <div className="landing">
-        <header className="landing-head">
-          <span className="brand"><span className="brand-mark" aria-hidden="true">Ta</span> Talpa</span>
-          <div className="landing-actions">
-            {langSelect}
-            <button type="button" className="ghost-btn" onClick={() => setAuthMode("login")}>{t.enter}</button>
-          </div>
-        </header>
-        <main className="landing-main">
-          <div className="landing-doc">
-            <h1>{t.tagline}</h1>
-            <p className="hero-sub">
-              {t.heroSub}<button type="button" className="cite-ref"
-                aria-label={t.marginTitle}
-                onClick={() => setHighlightNote((v) => !v)}>[1]</button>
-            </p>
-            <div className="ask-row">
-              <button type="button" className="primary-btn big" onClick={() => setAuthMode("register")}>
-                {t.createAccount}
-              </button>
-              <button type="button" className="secondary-btn" onClick={() => setAuthMode("login")}>
-                {t.enter}
-              </button>
-            </div>
-            <div className="demo-ask" role="group" aria-label={t.marginTitle}>
-              <button type="button" aria-pressed={demoQ === 1}
-                className={demoQ === 1 ? "demo-chip active" : "demo-chip"}
-                onClick={() => { setDemoQ(1); setHighlightNote(true); }}>{t.demoQ1}</button>
-              <button type="button" aria-pressed={demoQ === 2}
-                className={demoQ === 2 ? "demo-chip active" : "demo-chip"}
-                onClick={() => { setDemoQ(2); setHighlightNote(false); }}>{t.demoQ2}</button>
-              <p className="demo-answer" key={demoQ} aria-live="polite">
-                {demoQ === 1
-                  ? <>{t.demoA1}<button type="button" className="cite-ref" aria-label={t.marginTitle}
-                      onClick={() => setHighlightNote((v) => !v)}>[1]</button>.</>
-                  : <span className="demo-refused">{t.demoRefused}</span>}
-              </p>
-            </div>
-            <h2>{t.howTitle}</h2>
-            <ol className="how-list">
-              <li>{t.how1}</li><li>{t.how2}</li><li>{t.how3}</li>
-            </ol>
-            <h2>{t.refusalTitle}</h2>
-            <p>{t.refusalBody}</p>
-            <h2>{t.priceTitle}</h2>
-            <p className="price-line">{money(4900, locale)} — {t.starter}</p>
-            <p className="price-line">{money(14900, locale)} — {t.pro}</p>
-          </div>
-          <aside className="landing-margin" aria-label={t.marginTitle}>
-            <h2>{t.marginTitle}</h2>
-            <ol className="margin-notes">
-              <li className={highlightNote ? "margin-note highlighted" : "margin-note"}>
-                <div className="dark-note">
-                  <span className="note-n">[1]</span>
-                  <span className="note-doc">Política de reembolso (exemplo fictício)</span>
-                  <span className="note-meta">{t.page} 2 · {t.section}: Prazos</span>
-                  <span className="note-excerpt">
-                    “O cliente pode pedir reembolso em até 30 dias corridos após a compra,
-                    com o valor devolvido pelo mesmo meio de pagamento.”
-                  </span>
-                </div>
-              </li>
-              <li className={demoQ === 2 ? "margin-note highlighted" : "margin-note"}>
-                <div className="dark-note">
-                  <span className="note-n">[2]</span>
-                  <span className="note-doc">{t.refusedBadge}</span>
-                  <span className="note-excerpt">{t.refusalBody}</span>
-                </div>
-              </li>
-            </ol>
-            {isDemo && <p className="muted-light">{t.demoNote}</p>}
-          </aside>
-        </main>
+      <>
+        <Landing t={t} langSelect={langSelect}
+          onLogin={() => setAuthMode("login")} onRegister={() => setAuthMode("register")} />
         {authMode && (
           <AuthModal t={t} locale={locale} mode={authMode} setMode={setAuthMode}
             onAuthed={(data) => void onAuthed(data)}
             onNotice={(message) => showToast({ message, tone: "ok" })} />
         )}
         <Toast toast={toast} closeLabel={t.close} onClose={() => setToast(null)} />
-      </div>
+      </>
     );
   }
 
-  const tabs: { key: Tab; label: string; icon: string }[] = [
+  const canAdmin = me.role === "admin" || me.role === "owner";
+  const navItems: { key: Tab; label: string; icon: IconName }[] = [
     { key: "ask", label: t.ask, icon: "ask" },
     { key: "documents", label: t.documents, icon: "documents" },
     { key: "collections", label: t.collections, icon: "collections" },
     { key: "audit", label: t.audit, icon: "audit" },
+    ...(canAdmin ? [{ key: "billing" as Tab, label: t.billing, icon: "billing" as IconName }] : []),
     { key: "account", label: t.account, icon: "account" },
   ];
+  const mobileItems = navItems.filter((n) => n.key !== "account").slice(0, 4);
+
   return (
-    <div className="app-shell">
+    <div className={`app-shell ${railCollapsed ? "rail-collapsed" : ""}`}>
+      <nav className="rail" aria-label="Talpa">
+        <div className="rail-brand">
+          <BrandMark size={30} />
+          <span className="rail-brand-name">Talpa</span>
+        </div>
+        <ul className="rail-nav">
+          {navItems.map((item) => (
+            <li key={item.key}>
+              {railCollapsed
+                ? (
+                  <Tooltip label={item.label}>
+                    <button type="button" aria-label={item.label}
+                      aria-current={tab === item.key ? "page" : undefined}
+                      className={tab === item.key ? "rail-btn active" : "rail-btn"}
+                      onClick={() => setTab(item.key)}>
+                      <Icon name={item.icon} />
+                    </button>
+                  </Tooltip>
+                )
+                : (
+                  <button type="button"
+                    aria-current={tab === item.key ? "page" : undefined}
+                    className={tab === item.key ? "rail-btn active" : "rail-btn"}
+                    onClick={() => setTab(item.key)}>
+                    <Icon name={item.icon} /> <span>{item.label}</span>
+                  </button>
+                )}
+            </li>
+          ))}
+        </ul>
+        {collections.length > 0 && (
+          <div className="rail-collections">
+            {!railCollapsed && <p className="rail-group">{t.indexCollections}</p>}
+            <ul className="rail-col-list">
+              {collections.map((c) => (
+                <li key={c.id}>
+                  {railCollapsed
+                    ? (
+                      <Tooltip label={c.name}>
+                        <button type="button" className="rail-col-btn" aria-label={`${c.name}: ${t.railToDocuments}`}
+                          onClick={() => setTab("documents")}>
+                          <span className="rail-col-dot" aria-hidden="true" />
+                        </button>
+                      </Tooltip>
+                    )
+                    : (
+                      <button type="button" className="rail-col-btn"
+                        aria-label={`${c.name}: ${t.railToDocuments}`}
+                        onClick={() => setTab("documents")}>
+                        <span className="rail-col-dot" aria-hidden="true" />
+                        <span className="rail-col-name">{c.name}</span>
+                      </button>
+                    )}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        <div className="rail-foot">
+          <button type="button" className="rail-btn" aria-label={railCollapsed ? t.expandRail : t.collapseRail}
+            onClick={toggleRail}>
+            <span className={railCollapsed ? "rail-grip closed" : "rail-grip"} aria-hidden="true" />
+            {!railCollapsed && <span>{t.collapseRail}</span>}
+          </button>
+        </div>
+      </nav>
       <header className="app-head">
         <span className="brand dark-brand">
           {me.company.logo
             ? <img className="company-logo" src={me.company.logo} alt={me.company.name} />
-            : <span className="brand-mark" aria-hidden="true">Ta</span>}
-          Talpa <span className="muted">· {me.company.name}</span>
+            : null}
+          <span className="app-head-title">{me.company.name}</span>
+          {summary && (
+            <span className="badge badge-mode mono">
+              {summary.aiConfigured ? t.aiOn : t.aiOff}
+            </span>
+          )}
         </span>
         <div className="app-head-actions">
           {langSelect}
-          <AvatarMenu name={me.user.name} src={me.user.avatar} accountLabel={t.account}
-            logoutLabel={t.logout} onAccount={() => setTab("account")} onLogout={() => void logout()} />
+          <AvatarMenu t={t} name={me.user.name} src={me.user.avatar}
+            memberships={me.memberships} currentCompanyId={me.company.id}
+            onSwitch={(id) => void switchCompany(id)}
+            onAccount={() => setTab("account")} onLogout={() => void logout()} />
         </div>
       </header>
-      <nav className="margin-nav" aria-label="Talpa">
-        {tabs.map((item) => (
-          <button key={item.key} type="button" aria-current={tab === item.key ? "page" : undefined}
-            className={tab === item.key ? "nav-btn active" : "nav-btn"}
-            onClick={() => setTab(item.key)}>
-            <Icon name={item.icon} /> {item.label}
-          </button>
-        ))}
-      </nav>
       <main className="app-main">
         {tab === "ask" && (
-          <AskPanel t={t} locale={locale} collections={collections}
+          <AskPanel t={t} collections={collections}
             docsCount={summary?.documents ?? 0} canEdit={me.role !== "viewer"}
             onAsked={bump} onGoDocuments={() => setTab("documents")} onToast={showToast} />
         )}
@@ -209,19 +232,33 @@ export default function App() {
             onChanged={bump} onToast={showToast} />
         )}
         {tab === "audit" && <AuditPanel t={t} role={me.role} refreshKey={refreshKey} />}
+        {tab === "billing" && canAdmin && (
+          <BillingPanel t={t} locale={locale} role={me.role} refreshKey={refreshKey} onToast={showToast} />
+        )}
         {tab === "account" && (
           <AccountPanel t={t} locale={locale} user={me.user} company={me.company} role={me.role}
             onSaved={(user, company) => setMe({ ...me, user, company })} onToast={showToast} />
         )}
       </main>
+      <nav className="bottom-bar" aria-label="Talpa">
+        {mobileItems.map((item) => (
+          <button key={item.key} type="button" aria-current={tab === item.key ? "page" : undefined}
+            className={tab === item.key ? "bottom-btn active" : "bottom-btn"}
+            onClick={() => setTab(item.key)}>
+            <Icon name={item.icon} />
+            <span>{item.label}</span>
+          </button>
+        ))}
+      </nav>
       <Toast toast={toast} closeLabel={t.close} onClose={() => setToast(null)} />
     </div>
   );
 }
 
-function AvatarMenu({ name, src, accountLabel, logoutLabel, onAccount, onLogout }: {
-  name: string; src: string; accountLabel: string; logoutLabel: string;
-  onAccount: () => void; onLogout: () => void;
+function AvatarMenu({ t, name, src, memberships, currentCompanyId, onSwitch, onAccount, onLogout }: {
+  t: Strings; name: string; src: string;
+  memberships: Membership[]; currentCompanyId: string;
+  onSwitch: (companyId: string) => void; onAccount: () => void; onLogout: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -237,7 +274,8 @@ function AvatarMenu({ name, src, accountLabel, logoutLabel, onAccount, onLogout 
       document.removeEventListener("mousedown", onDoc);
       document.removeEventListener("keydown", onKey);
     };
-  }, [open ]);
+  }, [open]);
+  const others = memberships.filter((m) => m.companyId !== currentCompanyId);
   return (
     <div className="avatar-menu" ref={ref}>
       <button type="button" className="avatar-menu-btn" aria-haspopup="menu" aria-expanded={open}
@@ -247,10 +285,17 @@ function AvatarMenu({ name, src, accountLabel, logoutLabel, onAccount, onLogout 
       {open && (
         <div className="avatar-menu-list" role="menu">
           <span className="avatar-menu-head">{name}</span>
+          {others.length > 0 && <span className="avatar-menu-group">{t.switchCompany}</span>}
+          {others.map((m) => (
+            <button key={m.companyId} type="button" role="menuitem" className="avatar-menu-item"
+              onClick={() => { setOpen(false); onSwitch(m.companyId); }}>
+              {m.name} <span className="muted">· {t[m.role as keyof Strings] ?? m.role}</span>
+            </button>
+          ))}
           <button type="button" role="menuitem" className="avatar-menu-item"
-            onClick={() => { setOpen(false); onAccount(); }}>{accountLabel}</button>
+            onClick={() => { setOpen(false); onAccount(); }}>{t.account}</button>
           <button type="button" role="menuitem" className="avatar-menu-item"
-            onClick={() => { setOpen(false); onLogout(); }}>{logoutLabel}</button>
+            onClick={() => { setOpen(false); onLogout(); }}>{t.logout}</button>
         </div>
       )}
     </div>
@@ -258,7 +303,7 @@ function AvatarMenu({ name, src, accountLabel, logoutLabel, onAccount, onLogout 
 }
 
 function AuthModal({ t, locale, mode, setMode, onAuthed, onNotice }: {
-  t: typeof STRINGS["pt-BR"]; locale: Locale;
+  t: Strings; locale: Locale;
   mode: "login" | "register" | "forgot" | "reset";
   setMode: (m: "login" | "register" | "forgot" | "reset" | null) => void;
   onAuthed: (me: Me) => void; onNotice: (s: string) => void;
@@ -298,11 +343,11 @@ function AuthModal({ t, locale, mode, setMode, onAuthed, onNotice }: {
         onNotice(t.verifyDone);
         setMode("login");
       }
-    } catch (err) { setError(err instanceof Error ? sanitizeUiError(err.message) : "Algo falhou."); }
+    } catch (err) { setError(err instanceof Error ? sanitizeUiError(err.message) : t.somethingFailed); }
   }
   return (
     <Modal title={title} closeLabel={t.close} onClose={() => setMode(null)}>
-      {error && <p className="alert alert-error" role="alert">✕ {error}</p>}
+      {error && <p className="alert alert-error" role="alert">{error}</p>}
       {mode === "register" && (
         <>
           <label className="field-label" htmlFor="auth-name">{t.myName}</label>
