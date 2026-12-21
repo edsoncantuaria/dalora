@@ -124,7 +124,8 @@ export function createApp(deps: AppDeps): Hono {
     audit(company.id, user.id, "company.created", company.name);
     if (deps.mailer.configured) await sendAuthMail(user, "verify");
     startSession(c, user.id, company.id);
-    return c.json({ user: publicUser(user), company, role: "owner" }, 201);
+    return c.json({ user: publicUser(user), company, role: "owner",
+      memberships: [{ companyId: company.id, name: company.name, role: "owner" }] }, 201);
   });
 
   app.post("/api/auth/login", async (c) => {
@@ -139,7 +140,10 @@ export function createApp(deps: AppDeps): Hono {
     if (!member) throw new HttpError(401, "Sua conta não está em nenhuma empresa.");
     const company = db.get<Company>(`SELECT ${COMPANY_COLS} FROM companies WHERE id = ?`, member.companyId);
     startSession(c, user.id, member.companyId);
-    return c.json({ user: publicUser(user), company, role: member.role });
+    const memberships = db.all<{ companyId: string; name: string; role: string }>(
+      "SELECT m.company_id AS companyId, co.name, m.role FROM members m JOIN companies co ON co.id = m.company_id WHERE m.user_id = ? ORDER BY co.name",
+      user.id);
+    return c.json({ user: publicUser(user), company, role: member.role, memberships });
   });
 
   app.post("/api/auth/logout", (c) => {

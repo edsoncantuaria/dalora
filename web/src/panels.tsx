@@ -122,10 +122,11 @@ export function DocumentsPanel({
         )}
       </div>
       {error && !uploadOpen && !editDoc && !confirmId && <p className="alert alert-error" role="alert">{error}</p>}
-      {docs.length === 0 ? (
+      {filtered.length === 0 && docs.length > 0 ? (
+        <div className="empty-state"><p>{t.noFilterMatch}</p></div>
+      ) : filtered.length === 0 ? (
         <div className="empty-state">
-          <p>{t.emptyDocs}</p>
-          {canEdit && (
+          <p>{t.emptyDocs}</p>          {canEdit && (
             <button type="button" className="primary-btn" onClick={() => { setError(""); setUploadOpen(true); }}>
               {t.uploadCta}
             </button>
@@ -170,7 +171,14 @@ export function DocumentsPanel({
                         { label: t.editDoc, onClick: () => { setError(""); setEditFile(null); setEditDoc({ ...d, title: d.title }); } },
                         { label: t.reindex, onClick: () => void act(`/api/documents/${d.id}/reindex`, "POST", t.docReindexed) },
                         d.status === "indexed"
-                          ? { label: t.archive, onClick: () => void act(`/api/documents/${d.id}/archive`, "POST", t.docArchived, { label: t.undo, action: () => api(`/api/documents/${d.id}/restore`, { method: "POST", body: "{}" }) }) }
+                          ? { label: t.archive, onClick: () => void act(`/api/documents/${d.id}/archive`, "POST", t.docArchived, {
+                              label: t.undo,
+                              action: async () => {
+                                await api(`/api/documents/${d.id}/restore`, { method: "POST", body: "{}" });
+                                await load(); onChanged();
+                                onToast({ message: t.docRestored, tone: "ok" });
+                              },
+                            }) }
                           : { label: t.restore, onClick: () => void act(`/api/documents/${d.id}/restore`, "POST", t.docRestored) },
                         { label: t.remove, danger: true, onClick: () => setConfirmId(d) },
                       ]} />

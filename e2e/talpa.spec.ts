@@ -31,7 +31,7 @@ test("jornada completa com dado criado: coleção, documento, resposta citada, r
 
   // landing: prova interativa visível, sem demo falso
   await page.goto("/");
-  await expect(page.getByText("Documentos de exemplo são fictícios")).toHaveCount(0);
+  await expect(page.getByText(/A busca lexical mostra os trechos/)).toBeVisible();
   await expect(page.getByRole("heading", { name: /resposta sai do documento/i })).toBeVisible();
   await expect(page.getByRole("button", { name: /Qual é o prazo de reembolso\?/ }).first()).toBeVisible();
   await page.getByRole("button", { name: /Qual é a política de home office\?/ }).click();
@@ -80,14 +80,17 @@ test("jornada completa com dado criado: coleção, documento, resposta citada, r
   await expect(page.getByText(/30 dias corridos/).first()).toBeVisible();
   await expect(page.getByText(/página 1 · seção: Prazos/).first()).toBeVisible();
 
-  // citação clicável abre o trecho exato na gaveta de fontes
-  await page.locator(".source-card").first().click();
+  // citação clicável abre o trecho exato na gaveta de fontes: a primeira vem ativa, a segunda assume
   await expect(page.locator(".source-card.active")).toContainText("30 dias");
+  await page.locator(".source-card").nth(1).click();
+  await expect(page.locator(".source-card.active").first()).toBeVisible();
+  await expect(page.locator(".source-card").first()).not.toHaveClass(/active/);
   await page.locator(".footnote-btn").first().click();
   await expect(page.locator(".footnote-btn.active")).toBeVisible();
+  await expect(page.locator(".source-card.active").first()).toContainText("30 dias");
 
   // avaliação útil registrada e visível na auditoria
-  await page.getByRole("radio", { name: "Útil" }).click();
+  await page.getByRole("radio", { name: "Útil", exact: true }).click();
   await expect(page.getByText("Avaliação registrada.").first()).toBeVisible();
 
   // sem fonte: recusa clara, zero citações
@@ -139,9 +142,9 @@ test("jornada completa com dado criado: coleção, documento, resposta citada, r
   await page.getByRole("menuitem", { name: "Arquivar" }).click();
   await expect(page.getByText(/Documento arquivado — fora da busca\./)).toBeVisible();
   await page.getByRole("radio", { name: "Arquivados" }).click();
-  await expect(page.getByRole("cell", { name: /Manual do cliente/ })).toHaveCount(1);
+  await expect(page.getByRole("row", { name: /Manual do cliente/ })).toHaveCount(1);
   await page.getByRole("radio", { name: "Indexados" }).click();
-  await expect(page.getByText("Nenhum documento enviado ainda.")).toHaveCount(0);
+  await expect(page.getByText(/nenhum documento corresponde ao filtro/i)).toBeVisible();
   await expect(page.getByRole("button", { name: "Desfazer" })).toBeVisible();
   await page.getByRole("button", { name: "Desfazer" }).click();
   await expect(page.getByText("Documento de volta à busca.")).toBeVisible();
@@ -197,7 +200,8 @@ test("jornada completa com dado criado: coleção, documento, resposta citada, r
   await expect(page.getByRole("cell", { name: /Manual do cliente/ }).first()).toBeVisible();
 
   // outra conta não vê nada da primeira empresa
-  const other = await page.context().newPage();
+  const otherContext = await page.context().browser().newContext();
+  const other = await otherContext.newPage();
   const otherEmail = `bruno-${Date.now()}@outraempresa.com.br`;
   await other.goto("/");
   await other.getByRole("button", { name: "Criar base" }).first().click();
@@ -209,6 +213,7 @@ test("jornada completa com dado criado: coleção, documento, resposta citada, r
   await other.getByRole("button", { name: /Documentos/ }).first().click();
   await expect(other.getByText("Nenhum documento enviado ainda.")).toBeVisible();
   await other.close();
+  await otherContext.close();
 
   expect(errors).toEqual([]);
 });

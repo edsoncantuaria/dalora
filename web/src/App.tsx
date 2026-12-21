@@ -74,6 +74,7 @@ export default function App() {
     localStorage.setItem("talpa-session", "1");
     setMe(data);
     setAuthMode(null);
+    setTab("ask");
     await refresh();
   }
   async function logout() {
@@ -275,7 +276,7 @@ function AvatarMenu({ t, name, src, memberships, currentCompanyId, onSwitch, onA
       document.removeEventListener("keydown", onKey);
     };
   }, [open]);
-  const others = memberships.filter((m) => m.companyId !== currentCompanyId);
+  const others = (memberships ?? []).filter((m) => m.companyId !== currentCompanyId);
   return (
     <div className="avatar-menu" ref={ref}>
       <button type="button" className="avatar-menu-btn" aria-haspopup="menu" aria-expanded={open}

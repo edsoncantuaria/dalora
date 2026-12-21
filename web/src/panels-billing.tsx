@@ -75,7 +75,7 @@ export function BillingPanel({
     try {
       await api(`/api/billing/${cancelSub.id}/cancel`, { method: "POST", body: "{}" });
       await load();
-      onToast({ message: t.chargeCanceled, tone: "ok", actionLabel: t.receipt, onAction: () => setReceipt(cancelSub) });
+      onToast({ message: t.chargeCanceledToast, tone: "ok", actionLabel: t.receipt, onAction: () => setReceipt(cancelSub) });
     } catch (err) { setError(err instanceof Error ? sanitizeUiError(err.message) : t.somethingFailed); }
     finally { setCancelSub(null); }
   }
