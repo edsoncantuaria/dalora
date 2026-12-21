@@ -63,7 +63,7 @@ export async function createCheckout(
     const form = new URLSearchParams({
       mode: "payment",
       "line_items[0][price_data][currency]": "brl",
-      "line_items[0][price_data][product_data][name]": `Talpa ${PLANS[plan].name}`,
+      "line_items[0][price_data][product_data][name]": `Dalora ${PLANS[plan].name}`,
       "line_items[0][price_data][unit_amount]": String(amountCents),
       "line_items[0][quantity]": "1",
       "metadata[subscription_id]": subId,
@@ -85,7 +85,7 @@ export async function createCheckout(
       method: "POST",
       headers: { Authorization: `Bearer ${env.mercadoPagoToken}`, "Content-Type": "application/json" },
       body: JSON.stringify({
-        items: [{ title: `Talpa ${PLANS[plan].name}`, quantity: 1, unit_price: amountCents / 100, currency_id: "BRL" }],
+        items: [{ title: `Dalora ${PLANS[plan].name}`, quantity: 1, unit_price: amountCents / 100, currency_id: "BRL" }],
         external_reference: subId,
         payment_methods: { installments },
       }),

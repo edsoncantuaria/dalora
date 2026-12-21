@@ -478,7 +478,7 @@ export function AuditPanel({ t, role, refreshKey }: { t: Strings; role: string; 
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = url;
-        a.download = `talpa-${kind}.${format}`;
+        a.download = `dalora-${kind}.${format}`;
         a.click();
         URL.revokeObjectURL(url);
       })

@@ -6,7 +6,7 @@ export default defineConfig({
   workers: 1,
   use: { baseURL: "http://127.0.0.1:4181" },
   webServer: {
-    command: "npm run build && rm -f /tmp/talpa-e2e.db* && PORT=4181 TALPA_DB=/tmp/talpa-e2e.db PIX_KEY=empresa@exemplo.com.br PIX_WEBHOOK_SECRET=segredo-e2e-pix node dist/main.js",
+    command: "npm run build && rm -f /tmp/dalora-e2e.db* && PORT=4181 TALPA_DB=/tmp/dalora-e2e.db PIX_KEY=empresa@exemplo.com.br PIX_WEBHOOK_SECRET=segredo-e2e-pix node dist/main.js",
     url: "http://127.0.0.1:4181/api/health",
     reuseExistingServer: false,
     timeout: 180_000,

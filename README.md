@@ -1,8 +1,8 @@
-# Talpa
+# Dalora
 
-Company knowledge base that answers only from the documents. Manuals, policies and contracts (PDF, DOCX, TXT, Markdown) live in collections with minimum-role permissions, and every answer cites the exact passage and page in a citation footer on the reading page. When the documents hold no source, Talpa refuses clearly instead of inventing — zero citations, logged in the audit trail.
+Company knowledge base that answers only from the documents. Manuals, policies and contracts (PDF, DOCX, TXT, Markdown) live in collections with minimum-role permissions, and every answer cites the exact passage and page in a citation footer on the reading page. When the documents hold no source, Dalora refuses clearly instead of inventing — zero citations, logged in the audit trail.
 
-![Talpa landing](docs/assets/landing-1440.png)
+![Dalora landing](docs/assets/landing-1440.png)
 ![Cited answer with sources drawer](docs/assets/pergunta-1440.png)
 ![Documents](docs/assets/documentos-1440.png)
 ![Billing with receipt and balance](docs/assets/cobranca-1440.png)

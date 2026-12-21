@@ -82,13 +82,13 @@ export function createApp(deps: AppDeps): Hono {
     db.run("INSERT INTO auth_tokens (id, user_id, kind, token_hash, expires_at, used_at) VALUES (?, ?, ?, ?, ?, NULL)",
       id("atk"), user.id, kind, sha256(plain), new Date(Date.now() + 3600_000).toISOString());
     const base = process.env.APP_URL ?? "http://localhost:4173";
-    const subject = kind === "verify" ? "Confirme o seu e-mail na Talpa" : "Recuperar senha na Talpa";
+    const subject = kind === "verify" ? "Confirme o seu e-mail na Dalora" : "Recuperar senha na Dalora";
     const link = `${base}/?${kind}=${plain}`;
     await deps.mailer.send(user.email, subject,
       `Olá, ${user.name}. Abra ${link} em até 1 hora. Se não foi você, ignore este e-mail.`);
   }
 
-  app.get("/api/health", (c) => c.json({ ok: true, service: "talpa", aiConfigured: deps.ai.configured }));
+  app.get("/api/health", (c) => c.json({ ok: true, service: "dalora", aiConfigured: deps.ai.configured }));
 
   app.post("/api/auth/register", async (c) => {
     limitAuth(c);
@@ -593,10 +593,10 @@ export function createApp(deps: AppDeps): Hono {
     audit(s.company.id, s.user.id, `export.${kind}`, format);
     const stamp = new Date().toISOString().slice(0, 10);
     if (format === "json") {
-      c.header("Content-Disposition", `attachment; filename="talpa-${kind}-${stamp}.json"`);
+      c.header("Content-Disposition", `attachment; filename="dalora-${kind}-${stamp}.json"`);
       return c.json({ [kind]: rows });
     }
-    c.header("Content-Disposition", `attachment; filename="talpa-${kind}-${stamp}.csv"`);
+    c.header("Content-Disposition", `attachment; filename="dalora-${kind}-${stamp}.csv"`);
     return c.body(toCsv(rows), 200, { "Content-Type": "text/csv; charset=utf-8" });
   });
 
@@ -611,7 +611,7 @@ export function createApp(deps: AppDeps): Hono {
       const path = normalize(c.req.path).replace(/^(\.\.[/\\])+/, "");
       const file = join(deps.staticDir ?? "", path === "/" ? "index.html" : path);
       const target = existsSync(file) && statSync(file).isFile() ? file : join(deps.staticDir ?? "", "index.html");
-      if (!existsSync(target)) return c.text("Talpa: rode npm run build para gerar a interface.", 503);
+      if (!existsSync(target)) return c.text("Dalora: rode npm run build para gerar a interface.", 503);
       return new Response(readFileSync(target), { headers: { "Content-Type": mime[extname(target)] ?? "application/octet-stream" } });
     });
   }

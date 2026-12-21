@@ -132,10 +132,10 @@ export default function App() {
 
   return (
     <div className={`app-shell ${railCollapsed ? "rail-collapsed" : ""}`}>
-      <nav className="rail" aria-label="Talpa">
+      <nav className="rail" aria-label="Dalora">
         <div className="rail-brand">
           <BrandMark size={30} />
-          <span className="rail-brand-name">Talpa</span>
+          <span className="rail-brand-name">Dalora</span>
         </div>
         <ul className="rail-nav">
           {navItems.map((item) => (
@@ -241,7 +241,7 @@ export default function App() {
             onSaved={(user, company) => setMe({ ...me, user, company })} onToast={showToast} />
         )}
       </main>
-      <nav className="bottom-bar" aria-label="Talpa">
+      <nav className="bottom-bar" aria-label="Dalora">
         {mobileItems.map((item) => (
           <button key={item.key} type="button" aria-current={tab === item.key ? "page" : undefined}
             className={tab === item.key ? "bottom-btn active" : "bottom-btn"}

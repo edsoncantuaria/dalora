@@ -19,5 +19,5 @@ const app = createApp({
   staticDir,
 });
 serve({ fetch: app.fetch, port }, (info) => {
-  process.stdout.write(`Talpa ouvindo em http://localhost:${info.port}\n`);
+  process.stdout.write(`Dalora ouvindo em http://localhost:${info.port}\n`);
 });

@@ -5,14 +5,14 @@ import { seedDemo } from "./seed-demo.mjs";
 
 const PORT = 4187;
 const BASE = `http://127.0.0.1:${PORT}`;
-rmSync("/tmp/talpa-shots.db", { force: true });
-rmSync("/tmp/talpa-shots.db-wal", { force: true });
-rmSync("/tmp/talpa-shots.db-shm", { force: true });
+rmSync("/tmp/dalora-shots.db", { force: true });
+rmSync("/tmp/dalora-shots.db-wal", { force: true });
+rmSync("/tmp/dalora-shots.db-shm", { force: true });
 mkdirSync("capturas", { recursive: true });
 mkdirSync("docs/assets", { recursive: true });
 
 const server = spawn("node", ["dist/main.js"], {
-  env: { ...process.env, PORT: String(PORT), TALPA_DB: "/tmp/talpa-shots.db", PIX_KEY: "empresa@exemplo.com.br" },
+  env: { ...process.env, PORT: String(PORT), TALPA_DB: "/tmp/dalora-shots.db", PIX_KEY: "empresa@exemplo.com.br" },
   stdio: "ignore",
 });
 try {

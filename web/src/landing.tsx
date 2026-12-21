@@ -33,7 +33,7 @@ export function Landing({ t, langSelect, onLogin, onRegister }: {
   return (
     <div className="landing">
       <header className="landing-head">
-        <span className="brand"><BrandMark /> Talpa</span>
+        <span className="brand"><BrandMark /> Dalora</span>
         <div className="landing-actions">
           {langSelect}
           <button type="button" className="ghost-btn" onClick={onLogin}>{t.enter}</button>
@@ -153,7 +153,7 @@ export function Landing({ t, langSelect, onLogin, onRegister }: {
         </section>
       </main>
       <footer className="landing-foot">
-        <span className="brand"><BrandMark /> Talpa</span>
+        <span className="brand"><BrandMark /> Dalora</span>
         <p>{t.footer}</p>
       </footer>
     </div>
