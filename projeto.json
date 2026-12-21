@@ -4,7 +4,7 @@
   "descricao": "Base de conhecimento da empresa: pergunta aos documentos internos e recebe resposta só dos trechos recuperados, com citação clicável por trecho e página; sem fonte, recusa clara com registro na auditoria.",
   "fingerprint_gate": {
     "comparaveis": {
-      "Talpa anterior": { "diferenca": "6/6", "nota": "margem ameixa/rosa/PlusJakarta substituída por rodapé de citação verde-tinta/Noto" },
+      "Identidade anterior (ex-Talpa)": { "diferenca": "6/6", "nota": "margem ameixa/rosa/PlusJakarta substituída por rodapé de citação verde-tinta/Noto" },
       "Tovena": { "diferenca": "6/6", "nota": "sem ameixa, sem leque de canais, serif de leitura no lugar de display" },
       "Ralbis": { "diferenca": "5/6", "nota": "cor parcial: campo claro próximo (#E9EBE8 x #E8ECE9) e verde na navegação; matiz/acento/uso diferem (lima x verde-tinta contido), layout/tipografia/forma/navegação/movimento diferem" },
       "Dreviro (ex-Datvik)": { "diferenca": "5/6", "nota": "cor parcial e navegação parcial (sidebar colapsável em ambos); centro é página de leitura com rodapé de citações, não matriz técnica; tipografia/forma/movimento diferem" },
@@ -20,8 +20,8 @@
   "layout": "sala de leitura em três faixas: índice de coleções e destinos à esquerda colapsável, página de leitura central com resposta citada e rodapé de notas, gaveta de fontes à direita colapsável; celular empilha pergunta → resposta → fontes com barra inferior; landing em largura total com prova de interface real (pergunta → resposta citada → trecho aberto → recusa honesta) como único protagonista",
   "movimento": "a nota de citação assenta no rodapé da página ao responder com o filete desenhando, o sublinhado do trecho citado cresce da esquerda para a direita ao abrir a fonte, a recusa imprime sem nota; só transform/opacity; prefers-reduced-motion mostra estado final",
   "navegacao": "rail à esquerda com destinos por papel real (Perguntar/Documentos/Coleções/Auditoria/Cobrança/Conta) e índice de coleções do domínio, colapsável para só-ícones com tooltip próprio, aria-label e estado persistido; sem numeração/contador em menu; barra inferior no celular; gaveta de fontes colapsável onde ganha largura",
-  "nome": "Talpa (pendente de reavaliação: talpa.com.br RDAP 200 registrado e talpa.com 200 registrado em 21/12/2026; avaliação externa de nome bloqueada por cota — renomeação só com validação; identificadores internos mantidos: TALPA_DB, cookie talpa_session, chaves talpa-* no localStorage)",
+  "nome": "Dalora (ex-Talpa, renomeado em 21/12/2026: Talpa reprovado na validação de nome por talpa.com.br/talpa.com RDAP 200 registrados, homônimo Talpa Media/Network e vizinhos Talvo/Selpa; Dalora aprovado na mesma validação, dalora.com.br RDAP 404 aparentemente livre e não registrado, INPI não verificado; identificadores internos mantidos: TALPA_DB, data/talpa.db, cookie talpa_session, chaves talpa-* no localStorage)",
   "paleta": ["#122E28 rail-tinta-verde", "#0C1F1B rail-tinta-verde-profundo", "#1E6B4A acao-verde-tinta", "#17553E acao-verde-tinta-hover", "#E9EBE8 campo-trabalho", "#FCFDFC pagina-leitura", "#FFFFFF superficie", "#1A2420 tinta", "#5B6A62 tinta-secundaria", "#D8DDD9 linha", "#8A5A00 aviso-ambar", "#A32016 erro", "#F0E9D8 aviso-fundo"],
-  "slug": "talpa",
+  "slug": "dalora",
   "tipografia_dimensao": "Noto Serif na resposta/citações/títulos de leitura, Noto Sans na UI, Noto Sans Mono tabular para página/trecho/metadado; peso máximo 600"
 }

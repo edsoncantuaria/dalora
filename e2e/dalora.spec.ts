@@ -111,7 +111,7 @@ test("jornada completa com dado criado: coleção, documento, resposta citada, r
   const downloadPromise = page.waitForEvent("download");
   await page.getByRole("button", { name: /Exportar perguntas · CSV/ }).click();
   const download = await downloadPromise;
-  expect(download.suggestedFilename()).toContain("talpa-questions");
+  expect(download.suggestedFilename()).toContain("dalora-questions");
   const stream = await download.createReadStream();
   const csv = await new Promise<string>((resolve, reject) => {
     const chunks: Buffer[] = [];

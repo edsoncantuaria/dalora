@@ -1,8 +1,8 @@
-# Talpa
+# Dalora
 
-Base de conhecimento da empresa que responde só dos documentos. Manuais, políticas e contratos (PDF, DOCX, TXT, Markdown) ficam em coleções com papel mínimo de acesso, e cada resposta cita o trecho exato e a página no rodapé de citações da página de leitura. Sem fonte nos documentos, a Talpa recusa com clareza em vez de inventar — zero citação, registro na auditoria.
+Base de conhecimento da empresa que responde só dos documentos. Manuais, políticas e contratos (PDF, DOCX, TXT, Markdown) ficam em coleções com papel mínimo de acesso, e cada resposta cita o trecho exato e a página no rodapé de citações da página de leitura. Sem fonte nos documentos, a Dalora recusa com clareza em vez de inventar — zero citação, registro na auditoria.
 
-![Landing da Talpa](docs/assets/landing-1440.png)
+![Landing da Dalora](docs/assets/landing-1440.png)
 ![Resposta citada com gaveta de fontes](docs/assets/pergunta-1440.png)
 ![Documentos](docs/assets/documentos-1440.png)
 ![Cobrança com recibo e saldo](docs/assets/cobranca-1440.png)
